@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useSession } from '../lib/session'
-import type { Enrollment, Progress, Word } from '../lib/types'
+import type { Attempt, Enrollment, Progress, Test, Word } from '../lib/types'
+import { studentTestState } from './StudentTest'
 import { Bar, Icon } from '../components/ui'
 import { JoinForm } from './Join'
 import { errMsg } from '../lib/util'
@@ -25,6 +26,8 @@ export default function StudentHome() {
   const [progress, setProgress] = useState<Progress[]>([])
   const [err, setErr] = useState('')
   const [tick, setTick] = useState(0)
+  const [tests, setTests] = useState<Test[]>([])
+  const [attempts, setAttempts] = useState<Attempt[]>([])
 
   useEffect(() => {
     let alive = true
@@ -35,6 +38,12 @@ export default function StudentHome() {
         setEnrolls(e)
         setWords(w)
         setProgress(p)
+        if (user?.role === 'student') {
+          const [t, a] = await Promise.all([api.myTests(), api.myAttempts()])
+          if (!alive) return
+          setTests(t)
+          setAttempts(a)
+        }
       } catch (e) {
         setErr(errMsg(e))
       }
@@ -132,6 +141,26 @@ export default function StudentHome() {
             )}
             <Link to={`/s/day/${cont}/cards`} className="btn dark block">암기카드 이어서 하기</Link>
           </div>
+
+          {tests.length > 0 && (
+            <div className="card stack" style={{ gap: 10 }}>
+              <span className="small bold" style={{ color: 'var(--orange)' }}>선생님 테스트</span>
+              {tests.map((t) => {
+                const mine = attempts.filter((a) => a.test_id === t.id)
+                const st = studentTestState(t, mine)
+                const best = mine.reduce((m, a) => Math.max(m, a.score), -1)
+                return (
+                  <Link key={t.id} to={`/s/tests/${t.id}`} className="between" style={{ color: 'var(--ink)', minHeight: 44 }}>
+                    <span>
+                      <span className="bold" style={{ display: 'block' }}>{t.title}</span>
+                      <span className="tiny muted">{t.end_at ? `마감 ${new Date(t.end_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : '마감 없음'}{best >= 0 ? ` · 최고 ${best}/${mine[0].total}` : ''}</span>
+                    </span>
+                    <span className={`chip ${st.open ? 'orange' : ''}`}>{st.label}</span>
+                  </Link>
+                )
+              })}
+            </div>
+          )}
 
           <Link to="/s/day/wrong" className="card tight between" style={{ color: 'var(--ink)' }}>
             <span>

@@ -1,6 +1,7 @@
 // 체험 모드: Supabase 연결 전에도 앱을 눌러 볼 수 있도록 브라우저 안(localStorage)에 가짜 데이터를 둡니다.
 // 실제 서버와 같은 규칙(초대 코드, 승인, 퇴원 시 학습 기록 삭제 등)을 흉내 냅니다.
-import type { Api, ClassRow, Enrollment, Preadd, Profile, Progress, StudentStats, StudySession, Word } from './types'
+import type { Api, Attempt, ClassRow, Enrollment, Preadd, Profile, Progress, Question, StudentStats, StudySession, Test, Word } from './types'
+import demoQuestions from '../data/demo-questions.json'
 import demoWords from '../data/demo-words.json'
 import { digits } from './util'
 
@@ -11,10 +12,14 @@ interface DB {
   preadds: Preadd[]
   progress: (Progress & { student_id: string; updated_at?: string })[]
   sessions?: StudySession[]
+  questions?: Question[]
+  tests?: Test[]
+  testQuestions?: { test_id: string; question_id: string; position: number }[]
+  attempts?: Attempt[]
   session: string | null
 }
 
-const KEY = 'chalyeok-demo-v2'
+const KEY = 'chalyeok-demo-v3'
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 const uuid = () => crypto.randomUUID()
@@ -64,6 +69,10 @@ function seed(): DB {
       { student_id: 's-haneul', day: 1, mode: 'test', score: 18, total: 20, wrong_word_ids: [], wrong_count: 2, seconds: 150, created_at: daysAgo(1) },
       { student_id: 's-seojun', day: 1, mode: 'test', score: 12, total: 20, wrong_word_ids: [], wrong_count: 8, seconds: 170, created_at: daysAgo(1) },
     ],
+    questions: demoQuestions as Question[],
+    tests: [],
+    testQuestions: [],
+    attempts: [],
     session: null,
   }
 }
@@ -254,6 +263,7 @@ export function createDemoApi(): Api {
       if (!isActive(e.student_id)) {
         db.progress = db.progress.filter((p) => p.student_id !== e.student_id)
         db.sessions = (db.sessions ?? []).filter((x) => x.student_id !== e.student_id)
+        db.attempts = (db.attempts ?? []).filter((x) => x.student_id !== e.student_id)
       }
       commit()
     },
@@ -339,6 +349,121 @@ export function createDemoApi(): Api {
       if (me().role !== 'student' || !isActive(me().id)) return
       db.sessions = [...(db.sessions ?? []), { ...x, student_id: me().id, created_at: now() }]
       commit()
+    },
+
+    async listQuestions() {
+      if (me().role !== 'teacher') return []
+      return db.questions ?? []
+    },
+
+    async insertQuestions(qs) {
+      const made = qs.map((q) => ({ ...q, id: uuid(), owner_id: me().id, created_at: now() }))
+      db.questions = [...(db.questions ?? []), ...made]
+      commit()
+      return made
+    },
+
+    async updateQuestion(id, patch) {
+      const q = (db.questions ?? []).find((x) => x.id === id)
+      if (q) Object.assign(q, patch)
+      commit()
+    },
+
+    async deleteQuestion(id) {
+      db.questions = (db.questions ?? []).filter((x) => x.id !== id)
+      db.testQuestions = (db.testQuestions ?? []).filter((x) => x.question_id !== id)
+      commit()
+    },
+
+    async listTests() {
+      return (db.tests ?? []).filter((t) => t.teacher_id === me().id).reverse()
+    },
+
+    async getTest(id) {
+      const test = (db.tests ?? []).find((t) => t.id === id)
+      if (!test) throw new Error('테스트를 찾을 수 없어요')
+      const qs = (db.testQuestions ?? [])
+        .filter((x) => x.test_id === id)
+        .sort((a, b) => a.position - b.position)
+        .map((x) => (db.questions ?? []).find((q) => q.id === x.question_id))
+        .filter((q): q is Question => !!q)
+      return { test, questions: qs }
+    },
+
+    async createTest(t, ids) {
+      const test: Test = { id: uuid(), teacher_id: me().id, start_at: null, end_at: null, max_attempts: 1, reveal: 'after_submit', status: 'draft', created_at: now(), ...t }
+      db.tests = [...(db.tests ?? []), test]
+      commit()
+      await this.setTestQuestions(test.id, ids)
+      return test
+    },
+
+    async updateTest(id, patch) {
+      const t = (db.tests ?? []).find((x) => x.id === id && x.teacher_id === me().id)
+      if (t) Object.assign(t, patch)
+      commit()
+    },
+
+    async setTestQuestions(id, ids) {
+      db.testQuestions = [...(db.testQuestions ?? []).filter((x) => x.test_id !== id), ...ids.map((q, i) => ({ test_id: id, question_id: q, position: i + 1 }))]
+      commit()
+    },
+
+    async deleteTest(id) {
+      db.tests = (db.tests ?? []).filter((x) => x.id !== id)
+      db.testQuestions = (db.testQuestions ?? []).filter((x) => x.test_id !== id)
+      db.attempts = (db.attempts ?? []).filter((x) => x.test_id !== id)
+      commit()
+    },
+
+    async testAttempts(id) {
+      return (db.attempts ?? [])
+        .filter((a) => a.test_id === id)
+        .map((a) => {
+          const u = db.users.find((x) => x.id === a.student_id)
+          return { ...a, student: u && strip(u) }
+        })
+    },
+
+    async myTests() {
+      const sid = me().id
+      return (db.tests ?? [])
+        .filter((t) => t.status === 'published' && db.enrollments.some((e) => e.class_id === t.class_id && e.student_id === sid && e.status === 'active'))
+        .reverse()
+    },
+
+    async myAttempts() {
+      return (db.attempts ?? []).filter((a) => a.student_id === me().id).reverse()
+    },
+
+    async startTest(id) {
+      const t = (await this.myTests()).find((x) => x.id === id)
+      if (!t) throw new Error('응시할 수 없는 테스트예요')
+      if (t.start_at && Date.now() < Date.parse(t.start_at)) throw new Error('아직 응시 기간이 아니에요')
+      if (t.end_at && Date.now() > Date.parse(t.end_at)) throw new Error('응시 기간이 끝났어요')
+      if ((db.attempts ?? []).filter((a) => a.test_id === id && a.student_id === me().id).length >= t.max_attempts) throw new Error('응시 횟수를 모두 썼어요')
+      const { questions } = await this.getTest(id)
+      return questions.map((q, i) => ({ question_id: q.id, pos: i + 1, kind: q.kind, prompt: q.prompt, choices: q.choices }))
+    },
+
+    async submitTest(id, answers, seconds) {
+      const { questions } = await this.getTest(id)
+      const score = questions.filter((q) => answers[q.id] === q.answer).length
+      db.attempts = [...(db.attempts ?? []), { id: uuid(), test_id: id, student_id: me().id, answers, score, total: questions.length, seconds, submitted_at: now() }]
+      commit()
+      return { score, total: questions.length }
+    },
+
+    async reviewTest(id) {
+      const t = (db.tests ?? []).find((x) => x.id === id)
+      if (!t) throw new Error('볼 수 없는 테스트예요')
+      if (t.reveal === 'never') throw new Error('선생님이 정답을 공개하지 않았어요')
+      if (t.reveal === 'after_end' && (!t.end_at || Date.now() < Date.parse(t.end_at))) throw new Error('정답은 응시 기간이 끝난 뒤에 공개돼요')
+      const mine = (db.attempts ?? []).filter((a) => a.test_id === id && a.student_id === me().id)
+      const last = mine[mine.length - 1]
+      if (!last) throw new Error('먼저 응시해 주세요')
+      const { questions } = await this.getTest(id)
+      return questions.map((q, i) => ({ question_id: q.id, pos: i + 1, kind: q.kind, prompt: q.prompt, choices: q.choices, answer: q.answer, explanation: q.explanation, my_choice: last.answers[q.id] ?? -1 }))
     },
 
     async mySessions() {

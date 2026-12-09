@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useSession } from '../lib/session'
 import type { ClassRow, Enrollment } from '../lib/types'
@@ -15,6 +15,11 @@ export function TeacherHeader() {
           <img src="./favicon.svg" alt="" />
           차력토익 <span className="small muted" style={{ fontWeight: 500 }}>선생님</span>
         </Link>
+        <nav className="t-nav" aria-label="선생님 메뉴">
+          <NavLink to="/t" end>내 반</NavLink>
+          <NavLink to="/t/tests">테스트</NavLink>
+          <NavLink to="/t/bank">문제 은행</NavLink>
+        </nav>
         <div className="grow" />
         <Link to="/s" className="btn sm">{Icon.book(16)} 단어장 보기</Link>
         <Link to="/settings" className="btn sm">{user?.name}</Link>

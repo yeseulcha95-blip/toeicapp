@@ -180,3 +180,23 @@ table.list tr:last-child td { border-bottom: none; }
 /* ---------- 4지선다 ---------- */
 .choice[data-state='right'] { border-color: var(--indigo); background: var(--indigo-soft); color: var(--navy); font-weight: 700 !important; }
 .choice[data-state='wrong'] { border-color: var(--orange); background: var(--orange-soft); color: var(--orange); }
+
+/* ---------- 3단계: 문항 ---------- */
+.blank { display: inline-block; min-width: 72px; border-bottom: 2px solid var(--indigo); margin: 0 4px; }
+.q-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; font-size: 14px; }
+.q-choices > div { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.q-choices > div.ans { border-color: var(--indigo); background: var(--indigo-soft); color: var(--navy); font-weight: 700; }
+.q-choices > div.mine { border-color: var(--orange); background: var(--orange-soft); color: var(--orange); }
+.q-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.day-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
+.day-pick button { height: 40px; border: 1px solid var(--line-strong); border-radius: 9px; background: #fff; cursor: pointer; font-weight: 700; }
+.day-pick button.on { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+.title-input { display: block; width: 100%; font-size: 26px; font-weight: 800; border: 1px solid transparent; border-radius: 8px; background: none; padding: 2px 6px; margin: 4px 0 4px -6px; }
+.title-input:hover, .title-input:focus { border-color: var(--line-strong); background: #fff; outline: none; }
+.choice[data-state='picked'] { border-color: var(--indigo); background: var(--indigo-soft); }
+.t-nav { display: flex; gap: 4px; }
+.t-nav a { padding: 8px 12px; border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 700; }
+.t-nav a.active { background: var(--indigo-soft); color: var(--navy); }
+select.input { appearance: auto; }
+@media (max-width: 520px) { .q-choices { grid-template-columns: 1fr; } .q-grid { grid-template-columns: 1fr; } }

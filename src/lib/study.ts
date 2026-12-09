@@ -1,5 +1,5 @@
 // 학습 화면들이 같이 쓰는 도우미: 덱 만들기, 4지선다 보기 만들기
-import type { Progress, Word } from './types'
+import type { NewQuestion, Progress, Word } from './types'
 
 /** 주소의 :day 값. 숫자면 Day, 'wrong' 이면 오답노트 */
 export type DayKey = number | 'wrong'
@@ -75,3 +75,23 @@ export function formatSeconds(s: number) {
   const r = s % 60
   return m ? `${m}분 ${r}초` : `${r}초`
 }
+
+
+/** 단어 하나로 '뜻 고르기' 문항 만들기 */
+export function makeMeaningQuestion(w: Word, pool: Word[]): NewQuestion {
+  const cs = makeChoices(w, pool)
+  return {
+    day: w.day,
+    word_id: w.id,
+    kind: 'meaning',
+    prompt: w.word,
+    choices: cs.map(shortMeaning),
+    answer: cs.findIndex((c) => c.id === w.id),
+    explanation: `${w.word}: ${w.meaning}`,
+    reviewed: true,
+    difficulty: null,
+    source: '',
+  }
+}
+
+export const KIND_LABEL: Record<string, string> = { meaning: '뜻 고르기', vocab: 'Part 5 어휘', pos: 'Part 5 품사' }

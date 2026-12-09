@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, ClassRow, Enrollment, Preadd, Profile, Progress, StudentStats, StudySession, Word } from './types'
+import type { Api, Attempt, ClassRow, Enrollment, Preadd, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, Test, Word } from './types'
 import { usernameToEmail } from './util'
 
 function friendly(message: string): string {
@@ -232,6 +232,85 @@ export function createSupabaseApi(url: string, key: string): Api {
       return check(
         await sb.from('study_sessions').select('*').eq('student_id', id).order('created_at', { ascending: false }).limit(200),
       ) as StudySession[]
+    },
+
+    async listQuestions() {
+      return fetchAll<Question>((from, to) => sb.from('questions').select('*').order('day').order('kind').order('created_at').range(from, to))
+    },
+
+    async insertQuestions(qs) {
+      if (qs.length === 0) return []
+      const id = await uid()
+      return check(await sb.from('questions').insert(qs.map((q) => ({ ...q, owner_id: id }))).select('*')) as Question[]
+    },
+
+    async updateQuestion(qid, patch) {
+      check(await sb.from('questions').update(patch).eq('id', qid))
+    },
+
+    async deleteQuestion(qid) {
+      check(await sb.from('questions').delete().eq('id', qid))
+    },
+
+    async listTests() {
+      const id = await uid()
+      return check(await sb.from('tests').select('*').eq('teacher_id', id).order('created_at', { ascending: false })) as Test[]
+    },
+
+    async getTest(tid) {
+      const test = check(await sb.from('tests').select('*').eq('id', tid).single()) as Test
+      const rows = check(
+        await sb.from('test_questions').select('position, question:questions(*)').eq('test_id', tid).order('position'),
+      ) as unknown as { position: number; question: Question }[]
+      return { test, questions: rows.map((r) => r.question).filter(Boolean) }
+    },
+
+    async createTest(t, questionIds) {
+      const id = await uid()
+      const test = check(await sb.from('tests').insert({ ...t, teacher_id: id }).select('*').single()) as Test
+      await api.setTestQuestions(test.id, questionIds)
+      return test
+    },
+
+    async updateTest(tid, patch) {
+      check(await sb.from('tests').update(patch).eq('id', tid))
+    },
+
+    async setTestQuestions(tid, questionIds) {
+      check(await sb.from('test_questions').delete().eq('test_id', tid))
+      if (questionIds.length === 0) return
+      check(await sb.from('test_questions').insert(questionIds.map((q, i) => ({ test_id: tid, question_id: q, position: i + 1 }))))
+    },
+
+    async deleteTest(tid) {
+      check(await sb.from('tests').delete().eq('id', tid))
+    },
+
+    async testAttempts(tid) {
+      return check(
+        await sb.from('test_attempts').select('*, student:profiles(*)').eq('test_id', tid).order('submitted_at'),
+      ) as unknown as Attempt[]
+    },
+
+    async myTests() {
+      return check(await sb.from('tests').select('*').eq('status', 'published').order('created_at', { ascending: false })) as Test[]
+    },
+
+    async myAttempts() {
+      const id = await uid()
+      return check(await sb.from('test_attempts').select('*').eq('student_id', id).order('submitted_at', { ascending: false })) as Attempt[]
+    },
+
+    async startTest(tid) {
+      return check(await sb.rpc('start_test', { p_test: tid })) as StudentQuestion[]
+    },
+
+    async submitTest(tid, answers, seconds) {
+      return check(await sb.rpc('submit_test', { p_test: tid, p_answers: answers, p_seconds: seconds })) as { score: number; total: number }
+    },
+
+    async reviewTest(tid) {
+      return check(await sb.rpc('review_test', { p_test: tid })) as ReviewItem[]
     },
   }
   return api

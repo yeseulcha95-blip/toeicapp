@@ -13,6 +13,10 @@ import TestPage from './pages/TestPage'
 import Settings from './pages/Settings'
 import TeacherHome from './pages/TeacherHome'
 import TeacherClass from './pages/TeacherClass'
+import TeacherTests from './pages/TeacherTests'
+import TeacherTestEdit from './pages/TeacherTestEdit'
+import TeacherBank from './pages/TeacherBank'
+import StudentTest from './pages/StudentTest'
 
 function RequireLogin({ children, role }: { children: ReactNode; role?: 'teacher' }) {
   const { user, loading } = useSession()
@@ -45,6 +49,10 @@ export default function App() {
           <Route path="/s/day/:day/cards" element={<RequireLogin><Flashcards /></RequireLogin>} />
           <Route path="/s/day/:day/recall" element={<RequireLogin><Recall /></RequireLogin>} />
           <Route path="/s/day/:day/test" element={<RequireLogin><TestPage /></RequireLogin>} />
+          <Route path="/s/tests/:id" element={<RequireLogin><StudentTest /></RequireLogin>} />
+          <Route path="/t/tests" element={<RequireLogin role="teacher"><TeacherTests /></RequireLogin>} />
+          <Route path="/t/tests/:id" element={<RequireLogin role="teacher"><TeacherTestEdit /></RequireLogin>} />
+          <Route path="/t/bank" element={<RequireLogin role="teacher"><TeacherBank /></RequireLogin>} />
           <Route path="/s/wrong" element={<Navigate to="/s/day/wrong" replace />} />
           <Route path="/settings" element={<RequireLogin><Settings /></RequireLogin>} />
           <Route path="/t" element={<RequireLogin role="teacher"><TeacherHome /></RequireLogin>} />

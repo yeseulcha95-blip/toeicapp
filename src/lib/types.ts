@@ -83,6 +83,67 @@ export interface StudentStats {
   lastStudyAt: string | null
 }
 
+export type QKind = 'meaning' | 'vocab' | 'pos'
+
+export interface Question {
+  id: string
+  owner_id: string | null
+  day: number | null
+  word_id: number | null
+  kind: QKind
+  prompt: string
+  choices: string[]
+  answer: number
+  explanation: string
+  reviewed: boolean
+  difficulty: number | null
+  source: string
+  created_at: string
+}
+
+export type NewQuestion = Omit<Question, 'id' | 'owner_id' | 'created_at'>
+
+export interface Test {
+  id: string
+  teacher_id: string
+  class_id: string | null
+  title: string
+  per_question_sec: number
+  shuffle: boolean
+  start_at: string | null
+  end_at: string | null
+  max_attempts: number
+  reveal: 'after_submit' | 'after_end' | 'never'
+  status: 'draft' | 'published'
+  created_at: string
+}
+
+export interface Attempt {
+  id: string
+  test_id: string
+  student_id: string
+  answers: Record<string, number>
+  score: number
+  total: number
+  seconds: number
+  submitted_at: string
+  student?: Profile
+}
+
+export interface StudentQuestion {
+  question_id: string
+  pos: number
+  kind: QKind
+  prompt: string
+  choices: string[]
+}
+
+export interface ReviewItem extends StudentQuestion {
+  answer: number
+  explanation: string
+  my_choice: number
+}
+
 export interface SignUpInput {
   username: string
   password: string
@@ -122,4 +183,24 @@ export interface Api {
   saveProgressMany(rows: (Partial<Progress> & { word_id: number })[]): Promise<void>
   saveSession(s: StudySession): Promise<void>
   mySessions(): Promise<StudySession[]>
+
+  // 3단계: 문제 은행·테스트 (선생님)
+  listQuestions(): Promise<Question[]>
+  insertQuestions(qs: NewQuestion[]): Promise<Question[]>
+  updateQuestion(id: string, patch: Partial<NewQuestion>): Promise<void>
+  deleteQuestion(id: string): Promise<void>
+  listTests(): Promise<Test[]>
+  getTest(id: string): Promise<{ test: Test; questions: Question[] }>
+  createTest(t: Pick<Test, 'title' | 'class_id' | 'per_question_sec' | 'shuffle'>, questionIds: string[]): Promise<Test>
+  updateTest(id: string, patch: Partial<Omit<Test, 'id' | 'teacher_id' | 'created_at'>>): Promise<void>
+  setTestQuestions(id: string, questionIds: string[]): Promise<void>
+  deleteTest(id: string): Promise<void>
+  testAttempts(testId: string): Promise<Attempt[]>
+
+  // 3단계: 학생
+  myTests(): Promise<Test[]>
+  myAttempts(): Promise<Attempt[]>
+  startTest(id: string): Promise<StudentQuestion[]>
+  submitTest(id: string, answers: Record<string, number>, seconds: number): Promise<{ score: number; total: number }>
+  reviewTest(id: string): Promise<ReviewItem[]>
 }
