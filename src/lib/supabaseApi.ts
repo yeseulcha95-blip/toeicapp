@@ -146,6 +146,10 @@ export function createSupabaseApi(url: string, key: string): Api {
       check(await sb.rpc('reenroll_student', { p_class: classId, p_student: studentId }))
     },
 
+    async assignStudents(studentIds, classIds) {
+      return check(await sb.rpc('assign_students', { p_students: studentIds, p_classes: classIds })) as number
+    },
+
     async studentStats(studentIds) {
       const out: Record<string, StudentStats> = {}
       if (studentIds.length === 0) return out

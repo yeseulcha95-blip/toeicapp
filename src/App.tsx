@@ -13,6 +13,7 @@ import TestPage from './pages/TestPage'
 import Settings from './pages/Settings'
 import TeacherHome from './pages/TeacherHome'
 import TeacherClass from './pages/TeacherClass'
+import TeacherStudents from './pages/TeacherStudents'
 import TeacherTests from './pages/TeacherTests'
 import TeacherTestEdit from './pages/TeacherTestEdit'
 import TeacherBank from './pages/TeacherBank'
@@ -71,6 +72,7 @@ export default function App() {
           <Route path="/s/wrong" element={<Navigate to="/s/day/wrong" replace />} />
           <Route path="/settings" element={<RequireLogin><Settings /></RequireLogin>} />
           <Route path="/t" element={<RequireLogin role="teacher"><TeacherHome /></RequireLogin>} />
+          <Route path="/t/students" element={<RequireLogin role="teacher"><TeacherStudents /></RequireLogin>} />
           <Route path="/t/class/:id" element={<RequireLogin role="teacher"><TeacherClass /></RequireLogin>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -340,6 +340,8 @@ export interface Api {
   withdraw(enrollmentId: string): Promise<void>
   reenroll(classId: string, studentId: string): Promise<void>
   studentStats(studentIds: string[]): Promise<Record<string, StudentStats>>
+  /** 여러 학생을 여러 반에 한 번에 배정 → 새로 배정된 (학생, 반) 수 */
+  assignStudents(studentIds: string[], classIds: string[]): Promise<number>
 
   // 학생
   myEnrollments(): Promise<Enrollment[]>

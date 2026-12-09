@@ -32,7 +32,7 @@ interface DB {
   session: string | null
 }
 
-const KEY = 'chalyeok-demo-v7'
+const KEY = 'chalyeok-demo-v8'
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 const uuid = () => crypto.randomUUID()
@@ -58,13 +58,17 @@ function seed(): DB {
   const c: ClassRow = {
     id: 'demo-class', teacher_id: t.id, name: '토익 750 · 12월반', schedule: '월·수·금 19:00', invite_code: 'K7Q2PM', created_at: daysAgo(10),
   }
-  const e = (student_id: string, status: Enrollment['status'], req: number, left?: number): Enrollment => ({
-    id: uuid(), class_id: c.id, student_id, status, requested_at: daysAgo(req),
+  // 두 번째 반 (전체 학생 화면에서 여러 반 배정을 해 볼 수 있게)
+  const c2: ClassRow = {
+    id: 'demo-class-2', teacher_id: t.id, name: '토익 900 · 주말반', schedule: '토·일 10:00', invite_code: 'W9R4TX', created_at: daysAgo(40),
+  }
+  const e = (student_id: string, status: Enrollment['status'], req: number, left?: number, class_id = c.id): Enrollment => ({
+    id: uuid(), class_id, student_id, status, requested_at: daysAgo(req),
     joined_at: status === 'pending' ? null : daysAgo(req), left_at: left === undefined ? null : daysAgo(left),
   })
   return {
     users: [t, ...students],
-    classes: [c],
+    classes: [c, c2],
     enrollments: [
       e('s-seojun', 'withdrawn', 90, 60),
       e('s-jimin', 'active', 8),
@@ -75,6 +79,9 @@ function seed(): DB {
       e('s-hyunwoo', 'pending', 0),
       e('s-yuna', 'active', 6),
       e('s-dohyun', 'active', 5),
+      e('s-haneul', 'active', 35, undefined, c2.id),
+      e('s-doyun', 'active', 38, undefined, c2.id),
+      e('s-hyunwoo', 'withdrawn', 39, 20, c2.id),
     ],
     preadds: [{ id: uuid(), class_id: c.id, name: '오민재', phone: '01012871287', created_at: daysAgo(2) }],
     progress: [
@@ -291,6 +298,27 @@ export function createDemoApi(): Api {
           const s = db.users.find((u) => u.id === e.student_id)
           return { ...e, student: s && strip(s), class: db.classes.find((c) => c.id === e.class_id) }
         })
+    },
+
+    async assignStudents(studentIds, classIds) {
+      await wait()
+      for (const c of classIds) myClass(c)
+      const mine = new Set(db.classes.filter((c) => c.teacher_id === me().id).map((c) => c.id))
+      if (studentIds.some((s) => !db.enrollments.some((e) => e.student_id === s && mine.has(e.class_id)))) throw new Error('내 반 학생이 아닌 학생이 있어요')
+      let n = 0
+      for (const s of studentIds)
+        for (const c of classIds) {
+          const pend = db.enrollments.find((e) => e.class_id === c && e.student_id === s && e.status === 'pending')
+          if (pend) {
+            Object.assign(pend, { status: 'active', joined_at: now() })
+            n++
+          } else if (!db.enrollments.some((e) => e.class_id === c && e.student_id === s && e.status === 'active')) {
+            db.enrollments.push({ id: uuid(), class_id: c, student_id: s, status: 'active', requested_at: now(), joined_at: now(), left_at: null })
+            n++
+          }
+        }
+      commit()
+      return n
     },
 
     async listPreadds(classId) {

@@ -288,3 +288,12 @@ table.list.compact td, table.list.compact th { padding: 8px 10px; }
 .lc-script { border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 12px 14px; gap: 8px; }
 .lc-script .en { white-space: pre-wrap; font-size: 14px; line-height: 1.65; }
 .lc-script .ko { white-space: pre-wrap; font-size: 13px; line-height: 1.65; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 8px; }
+
+/* 전체 학생 */
+.select-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; position: sticky; top: 8px; z-index: 5; background: var(--navy, #283593); color: #fff; border-radius: 12px; padding: 10px 14px; }
+.select-bar .muted { color: rgba(255,255,255,.75); }
+.select-bar .btn.ghost { color: #fff; }
+.select-bar .btn.danger { background: #fff; }
+table.list tr.selected td { background: var(--indigo-soft); }
+a.chip { text-decoration: none; }
+.select-bar .btn.primary { background: #fff; border-color: #fff; color: var(--navy, #283593); }
