@@ -1,6 +1,6 @@
 // 체험 모드: Supabase 연결 전에도 앱을 눌러 볼 수 있도록 브라우저 안(localStorage)에 가짜 데이터를 둡니다.
 // 실제 서버와 같은 규칙(초대 코드, 승인, 퇴원 시 학습 기록 삭제 등)을 흉내 냅니다.
-import type { Api, Attempt, ClassRow, Enrollment, Lesson, LessonExtension, LessonSummary, StudyProgressRow, VideoProgress, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, Test, TimerLog, Word } from './types'
+import type { Api, Attempt, ClassRow, Enrollment, Lesson, LessonExtension, LessonSummary, StudyProgressRow, VideoProgress, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, TermArchive, TermReset, Test, TimerLog, Word } from './types'
 import demoQuestions from '../data/demo-questions.json'
 import demoWords from '../data/demo-words.json'
 import { addDays, digits, kstDate, maskName } from './util'
@@ -25,6 +25,8 @@ interface DB {
   extensions?: LessonExtension[]
   video?: VideoProgress[]
   study?: StudyProgressRow[]
+  termResets?: (TermReset & { teacher_id: string })[]
+  termArchives?: (Omit<TermArchive, 'label' | 'created_at' | 'restored_at'> & { data: DB['progress'] })[]
   session: string | null
 }
 
@@ -811,7 +813,87 @@ export function createDemoApi(): Api {
         attempts: (db.attempts ?? []).filter((x) => x.student_id === sid).map((a) => ({ ...a, test_title: (db.tests ?? []).find((t) => t.id === a.test_id)?.title ?? '(삭제된 테스트)' })),
         planner: (db.planner ?? []).filter((x) => x.student_id === sid),
         progress,
+        archives: await this.studentArchives(sid),
       }
+    },
+
+    async studentArchives(sid) {
+      return (db.termArchives ?? [])
+        .filter((a) => a.student_id === sid)
+        .map(({ data: _d, ...a }) => {
+          void _d
+          const r = (db.termResets ?? []).find((x) => x.id === a.reset_id)
+          return { ...a, label: r?.label ?? '', created_at: r?.created_at ?? '', restored_at: r?.restored_at ?? null }
+        })
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    },
+
+    async listTermResets(classId) {
+      myClass(classId)
+      return (db.termResets ?? [])
+        .filter((r) => r.class_id === classId)
+        .map(({ teacher_id: _t, ...r }) => (void _t, { ...r }))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    },
+
+    async resetClassWords(classId, label) {
+      await wait()
+      myClass(classId)
+      const ids = db.enrollments.filter((e) => e.class_id === classId && e.status === 'active').map((e) => e.student_id)
+      const today = kstDate()
+      const reset = {
+        id: uuid(), class_id: classId, teacher_id: me().id,
+        label: label.trim() || `${today.slice(0, 4)}년 ${Number(today.slice(5, 7))}월`,
+        student_count: ids.length, restored_at: null, created_at: now(),
+      }
+      db.termResets = [...(db.termResets ?? []), reset]
+      for (const sid of ids) {
+        const rows = db.progress.filter((p) => p.student_id === sid)
+        db.termArchives = [...(db.termArchives ?? []), {
+          reset_id: reset.id, student_id: sid,
+          known: rows.filter((r) => r.status === 'known').length,
+          unknown: rows.filter((r) => r.status === 'unknown').length,
+          starred: rows.filter((r) => r.starred).length,
+          wrong_note: rows.filter((r) => r.in_wrong_note).length,
+          data: rows.map((r) => ({ ...r })),
+        }]
+      }
+      db.progress = db.progress.filter((p) => !ids.includes(p.student_id))
+      commit()
+      return ids.length
+    },
+
+    async restoreClassWords(resetId) {
+      await wait()
+      const r = (db.termResets ?? []).find((x) => x.id === resetId)
+      if (!r) throw new Error('되돌릴 수 없는 기록이에요')
+      myClass(r.class_id)
+      if (r.restored_at) throw new Error('이미 되돌렸어요')
+      let n = 0
+      for (const a of (db.termArchives ?? []).filter((x) => x.reset_id === resetId)) {
+        for (const row of a.data) {
+          if (db.progress.some((p) => p.student_id === row.student_id && p.word_id === row.word_id)) continue
+          db.progress.push({ ...row })
+          n++
+        }
+      }
+      r.restored_at = now()
+      commit()
+      return n
+    },
+
+    async myLatestReset() {
+      const id = me().id
+      const cls = db.enrollments.filter((e) => e.student_id === id && e.status === 'active').map((e) => e.class_id)
+      const r = (db.termResets ?? []).filter((x) => cls.includes(x.class_id) && !x.restored_at).sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
+      if (!r) return null
+      const { teacher_id: _t, ...reset } = r
+      void _t
+      const a = (db.termArchives ?? []).find((x) => x.reset_id === r.id && x.student_id === id)
+      if (!a) return { reset, archive: null }
+      const { data: _d, ...rest } = a
+      void _d
+      return { reset, archive: { ...rest, label: r.label, created_at: r.created_at, restored_at: null } }
     },
   }
 }

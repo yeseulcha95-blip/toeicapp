@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, Attempt, ClassRow, ClassSeat, Lesson, LessonExtension, LessonSummary, StudyAnswer, StudyItem, StudyProgressRow, VideoProgress, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, Test, TimerLog, Word } from './types'
+import type { Api, Attempt, ClassRow, ClassSeat, Lesson, LessonExtension, LessonSummary, StudyAnswer, StudyItem, StudyProgressRow, VideoProgress, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, TermArchive, TermReset, Test, TimerLog, Word } from './types'
 import { kstDate, usernameToEmail } from './util'
 
 function friendly(message: string): string {
@@ -474,7 +474,42 @@ export function createSupabaseApi(url: string, key: string): Api {
         attempts: attempts.map(({ test, ...a }) => ({ ...a, test_title: test?.title ?? '(삭제된 테스트)' })),
         planner,
         progress,
+        archives: await this.studentArchives(sid),
       }
+    },
+
+    async studentArchives(sid) {
+      const rows = check(
+        await sb.from('term_archives').select('reset_id, student_id, known, unknown, starred, wrong_note, r:term_resets(label, created_at, restored_at)').eq('student_id', sid),
+      ) as unknown as (Omit<TermArchive, 'label' | 'created_at' | 'restored_at'> & { r: { label: string; created_at: string; restored_at: string | null } | null })[]
+      return rows
+        .map(({ r, ...a }) => ({ ...a, label: r?.label ?? '', created_at: r?.created_at ?? '', restored_at: r?.restored_at ?? null }))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    },
+
+    async listTermResets(classId) {
+      return check(await sb.from('term_resets').select('id, class_id, label, student_count, restored_at, created_at').eq('class_id', classId).order('created_at', { ascending: false })) as TermReset[]
+    },
+
+    async resetClassWords(classId, label) {
+      return check(await sb.rpc('reset_class_words', { p_class: classId, p_label: label })) as number
+    },
+
+    async restoreClassWords(resetId) {
+      return check(await sb.rpc('restore_class_words', { p_reset: resetId })) as number
+    },
+
+    async myLatestReset() {
+      const id = await uid()
+      const enr = check(await sb.from('enrollments').select('class_id').eq('student_id', id).eq('status', 'active')) as { class_id: string }[]
+      if (enr.length === 0) return null
+      const resets = check(
+        await sb.from('term_resets').select('id, class_id, label, student_count, restored_at, created_at').in('class_id', enr.map((e) => e.class_id)).is('restored_at', null).order('created_at', { ascending: false }).limit(1),
+      ) as TermReset[]
+      if (resets.length === 0) return null
+      const arch = check(await sb.from('term_archives').select('reset_id, student_id, known, unknown, starred, wrong_note').eq('reset_id', resets[0].id).eq('student_id', id)) as TermArchive[]
+      const reset = resets[0]
+      return { reset, archive: arch[0] ? { ...arch[0], label: reset.label, created_at: reset.created_at, restored_at: null } : null }
     },
 
   }

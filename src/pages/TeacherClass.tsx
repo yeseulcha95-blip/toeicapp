@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
-import type { ClassRow, Enrollment, Preadd, StudentStats } from '../lib/types'
+import type { ClassRow, Enrollment, Preadd, StudentStats, TermReset } from '../lib/types'
 import { Icon, Modal, useToast } from '../components/ui'
 import { ClassForm, TeacherHeader } from './TeacherHome'
-import { copyText, digits, errMsg, formatPhone, inviteLink, shortDate } from '../lib/util'
+import { copyText, digits, errMsg, formatPhone, inviteLink, kstDate, shortDate } from '../lib/util'
 
 type Tab = 'active' | 'pending' | 'waiting' | 'withdrawn'
 
@@ -20,7 +20,8 @@ export default function TeacherClass() {
   const [q, setQ] = useState('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [err, setErr] = useState('')
-  const [modal, setModal] = useState<null | 'add' | 'edit' | 'delete' | 'code' | { withdraw: Enrollment[] }>(null)
+  const [modal, setModal] = useState<null | 'add' | 'edit' | 'delete' | 'code' | 'term' | { withdraw: Enrollment[] }>(null)
+  const [resets, setResets] = useState<TermReset[]>([])
   const [loaded, setLoaded] = useState(false)
 
   const load = useCallback(async () => {
@@ -32,6 +33,7 @@ export default function TeacherClass() {
       setPreadds(pre)
       const activeIds = enrolls.filter((e) => e.class_id === id && e.status === 'active').map((e) => e.student_id)
       setStats(await api.studentStats(activeIds))
+      if (c) setResets(await api.listTermResets(id).catch(() => []))
     } catch (e) {
       setErr(errMsg(e))
     } finally {
@@ -113,6 +115,7 @@ export default function TeacherClass() {
           </div>
           <div className="row">
             <button className="btn sm" onClick={() => setModal('edit')}>반 정보 수정</button>
+            <button className="btn sm" onClick={() => setModal('term')}>새 달 시작</button>
             <button className="btn primary" onClick={() => setModal('add')}>{Icon.plus()} 학생 추가</button>
           </div>
         </div>
@@ -321,6 +324,17 @@ export default function TeacherClass() {
         </div>
       </main>
 
+      {modal === 'term' && (
+        <TermResetModal
+          cls={cls}
+          active={active}
+          stats={stats}
+          resets={resets}
+          onClose={() => setModal(null)}
+          onDone={(m) => { toast.show(m); load() }}
+        />
+      )}
+
       {modal === 'add' && <AddStudentModal cls={cls} onClose={() => setModal(null)} onAdded={(m) => { toast.show(m); load() }} />}
 
       {modal === 'edit' && (
@@ -453,6 +467,119 @@ function AddStudentModal({ cls, onClose, onAdded }: { cls: ClassRow; onClose: ()
           {err && <div className="error">{err}</div>}
           <button className="btn primary block" disabled={busy} onClick={add}>{busy ? '추가 중…' : '추가하기'}</button>
           <p className="tiny muted">초대 문자 자동 발송은 비용이 들어서 다음 단계로 미뤘어요. 지금은 ‘초대 링크 보내기’ 메시지를 함께 보내 주세요.</p>
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+/** 초기화 이름 기본값: 달 초(1~10일)면 지난 달, 아니면 이번 달 */
+function defaultTermLabel() {
+  const t = kstDate()
+  let y = Number(t.slice(0, 4))
+  let m = Number(t.slice(5, 7))
+  if (Number(t.slice(8, 10)) <= 10) {
+    m -= 1
+    if (m === 0) { m = 12; y -= 1 }
+  }
+  return `${y}년 ${m}월`
+}
+
+function TermResetModal({ cls, active, stats, resets, onClose, onDone }: {
+  cls: ClassRow; active: Enrollment[]; stats: Record<string, StudentStats>; resets: TermReset[]
+  onClose: () => void; onDone: (msg: string) => void
+}) {
+  const [label, setLabel] = useState(defaultTermLabel)
+  const [confirm, setConfirm] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const total = active.reduce((s, e) => s + (stats[e.student_id]?.known ?? 0), 0)
+  const ok = confirm.trim() === cls.name.trim()
+
+  async function go() {
+    setErr('')
+    setBusy(true)
+    try {
+      const n = await api.resetClassWords(cls.id, label)
+      onClose()
+      onDone(`${n}명의 단어 학습 상태를 초기화했어요`)
+    } catch (e) {
+      setErr(errMsg(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function restore(r: TermReset) {
+    setErr('')
+    setBusy(true)
+    try {
+      const n = await api.restoreClassWords(r.id)
+      onClose()
+      onDone(`‘${r.label}’ 기록을 되돌렸어요 (단어 ${n}개)`)
+    } catch (e) {
+      setErr(errMsg(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title="새 달 시작" onClose={onClose}>
+      <p style={{ lineHeight: 1.6 }}>
+        <b>{cls.name}</b> 재원생 {active.length}명의 <b>단어 학습 상태</b>를 처음으로 되돌려요.
+      </p>
+      <ul className="small term-list">
+        <li><b>초기화:</b> 암기카드 알아요·몰라요, 별표, 오답노트</li>
+        <li><b>그대로:</b> 출석, 공부 타이머, 플래너, 리콜·Day 테스트, 선생님 테스트, 수업 복습</li>
+      </ul>
+      {active.length > 0 && (
+        <div className="table-wrap" style={{ maxHeight: 200, overflow: 'auto' }}>
+          <table className="list compact">
+            <thead><tr><th>학생</th><th>외운 단어</th><th>오답노트</th></tr></thead>
+            <tbody>
+              {active.map((e) => (
+                <tr key={e.id}>
+                  <td>{e.student?.name}</td>
+                  <td>{stats[e.student_id]?.known ?? 0}개</td>
+                  <td>{stats[e.student_id]?.wrongNote ?? 0}개</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="small muted" style={{ lineHeight: 1.6 }}>
+        지우기 전에 학생별 기록(외운 단어 {total}개 등)을 ‘지난 기록’으로 보관해요. 학생 리포트에서 볼 수 있고, 잘못 눌렀으면 아래에서 되돌릴 수 있어요.
+      </p>
+      <div className="field">
+        <label htmlFor="tl">보관할 기록 이름</label>
+        <input id="tl" className="input" value={label} maxLength={20} onChange={(e) => setLabel(e.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="tc">확인을 위해 반 이름 <b>{cls.name}</b> 을 똑같이 입력해 주세요</label>
+        <input id="tc" className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder={cls.name} />
+      </div>
+      {err && <div className="error">{err}</div>}
+      <button className="btn orange block" disabled={!ok || busy || active.length === 0} onClick={go}>
+        {busy ? '처리 중…' : '단어 학습 상태 초기화'}
+      </button>
+      <button className="btn block" onClick={onClose}>취소</button>
+
+      {resets.length > 0 && (
+        <div className="stack" style={{ marginTop: 8 }}>
+          <b className="small">지난 초기화</b>
+          {resets.map((r) => (
+            <div key={r.id} className="between small">
+              <span>
+                {r.label} <span className="muted">· {shortDate(r.created_at)} · {r.student_count}명</span>
+              </span>
+              {r.restored_at
+                ? <span className="chip">되돌림 {shortDate(r.restored_at)}</span>
+                : <button className="btn sm" disabled={busy} onClick={() => restore(r)}>되돌리기</button>}
+            </div>
+          ))}
+          <p className="tiny muted">되돌리면 보관한 상태를 다시 넣어요. 초기화 뒤 학생이 새로 체크한 단어는 새 기록을 그대로 둬요.</p>
         </div>
       )}
     </Modal>

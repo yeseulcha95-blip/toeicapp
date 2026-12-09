@@ -135,7 +135,7 @@ export default function TeacherReport() {
         <div className="report-stats">
           <div className="stat"><span className="tiny muted">출석</span><b>{data.att.length}일</b><span className="tiny muted">기간 {data.days.length}일 중</span></div>
           <div className="stat"><span className="tiny muted">타이머 공부 시간</span><b>{hm(data.totalSec)}</b><span className="tiny muted">공부한 날 평균 {data.studyDays.length ? hm(data.totalSec / data.studyDays.length) : '0분'}</span></div>
-          <div className="stat"><span className="tiny muted">외운 단어 (누적)</span><b>{rep.progress.known}개</b><span className="tiny muted">모름 {rep.progress.unknown} · 오답노트 {rep.progress.wrongNote}</span></div>
+          <div className="stat"><span className="tiny muted">외운 단어 (지금)</span><b>{rep.progress.known}개</b><span className="tiny muted">모름 {rep.progress.unknown} · 오답노트 {rep.progress.wrongNote}</span></div>
           <div className="stat"><span className="tiny muted">Day 테스트</span><b>{data.dayAvg === null ? '-' : `${data.dayAvg}%`}</b><span className="tiny muted">{data.tests.length}회 · 리콜 {data.recalls.length}회</span></div>
           <div className="stat"><span className="tiny muted">선생님 테스트</span><b>{data.tAvg === null ? '-' : `${data.tAvg}%`}</b><span className="tiny muted">{data.attempts.length}회 응시</span></div>
           <div className="stat"><span className="tiny muted">할 일 완료</span><b>{data.planner.length ? `${pct(data.planner.filter((p) => p.done).length, data.planner.length)}%` : '-'}</b><span className="tiny muted">{data.planner.filter((p) => p.done).length}/{data.planner.length}개</span></div>
@@ -206,6 +206,28 @@ export default function TeacherReport() {
             </div>
           )}
         </section>
+
+        {rep.archives.length > 0 && (
+          <section className="card stack">
+            <b>지난 단어 학습 기록</b>
+            <span className="tiny muted">‘새 달 시작’으로 초기화하기 직전의 상태예요.</span>
+            <table className="list compact">
+              <thead><tr><th>기록</th><th>초기화한 날</th><th>외운 단어</th><th>모름</th><th>별표</th><th>오답노트</th></tr></thead>
+              <tbody>
+                {rep.archives.map((a) => (
+                  <tr key={a.reset_id}>
+                    <td className="bold">{a.label}{a.restored_at && <span className="chip" style={{ marginLeft: 6 }}>되돌림</span>}</td>
+                    <td className="muted">{kstDate(a.created_at).replace(/-/g, '.')}</td>
+                    <td>{a.known}개</td>
+                    <td>{a.unknown}개</td>
+                    <td>{a.starred}개</td>
+                    <td>{a.wrong_note}개</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
 
         <p className="tiny muted no-print">공부 시간은 학생이 공부 타이머로 기록한 시간이에요. 리포트는 인쇄 화면에서 ‘PDF로 저장’을 고르면 파일로 보낼 수 있어요.</p>
       </main>

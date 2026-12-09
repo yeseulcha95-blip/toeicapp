@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useSession } from '../lib/session'
-import type { Attempt, Enrollment, LessonSummary, Progress, Test, Word } from '../lib/types'
+import type { Attempt, Enrollment, LessonSummary, Progress, TermArchive, TermReset, Test, Word } from '../lib/types'
 import { dueInfo, lessonDone } from '../lib/lesson'
 import { studentTestState } from './StudentTest'
 import { Bar, Icon } from '../components/ui'
@@ -19,6 +19,22 @@ export function lastDay(): number | null {
   return v > 0 ? v : null
 }
 
+function termSeen(id: string) {
+  try {
+    return localStorage.getItem(`termSeen:${id}`) === '1'
+  } catch {
+    return false
+  }
+}
+
+function markTermSeen(id: string) {
+  try {
+    localStorage.setItem(`termSeen:${id}`, '1')
+  } catch {
+    /* 무시 */
+  }
+}
+
 export default function StudentHome() {
   const { user } = useSession()
   const nav = useNavigate()
@@ -33,6 +49,7 @@ export default function StudentHome() {
   const [todaySec, setTodaySec] = useState(0)
   const [checking, setChecking] = useState(false)
   const [lessons, setLessons] = useState<LessonSummary[]>([])
+  const [term, setTerm] = useState<{ reset: TermReset; archive: TermArchive | null } | null>(null)
   const todayKst = kstDate()
 
   useEffect(() => {
@@ -55,6 +72,8 @@ export default function StudentHome() {
           setTodaySec(logs.reduce((s2, l) => s2 + l.seconds, 0))
           const ls = await api.myLessons().catch(() => [])
           if (alive) setLessons(ls)
+          const tr = await api.myLatestReset().catch(() => null)
+          if (alive && tr && Date.now() - new Date(tr.reset.created_at).getTime() < 14 * 86400000 && !termSeen(tr.reset.id)) setTerm(tr)
         } else {
           setAtt([]) // 선생님 미리보기: 빈 출석 카드
         }
@@ -132,6 +151,22 @@ export default function StudentHome() {
               {e.class?.schedule && <span className="chip indigo">{e.class.schedule}</span>}
             </div>
           ))}
+          {term && (
+            <div className="card term-note stack">
+              <div className="between">
+                <b>새 달이 시작됐어요</b>
+                <button className="icon-btn" aria-label="안내 닫기" onClick={() => { markTermSeen(term.reset.id); setTerm(null) }}>{Icon.close(18)}</button>
+              </div>
+              <div className="small" style={{ lineHeight: 1.6 }}>
+                선생님이 단어 학습 상태(알아요·몰라요, 별표, 오답노트)를 새로 시작했어요. 출석, 공부 시간, 테스트 기록은 그대로예요.
+              </div>
+              {term.archive && (
+                <div className="small muted">
+                  {term.reset.label}에는 단어 <b style={{ color: 'var(--indigo)' }}>{term.archive.known}개</b>를 외웠어요. 이번 달도 화이팅!
+                </div>
+              )}
+            </div>
+          )}
           {pending.map((e) => (
             <div key={e.id} className="notice">
               <b>{e.class?.name ?? '반'}</b> 에 가입 요청을 보냈어요. 선생님이 승인하면 단어 학습이 열려요.

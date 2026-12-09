@@ -188,6 +188,30 @@ export interface StudentReport {
   attempts: (Attempt & { test_title: string })[]
   planner: PlannerItem[]
   progress: { known: number; unknown: number; starred: number; wrongNote: number; knownByDay: Record<number, number> }
+  archives: TermArchive[]
+}
+
+// 6단계: 새 달 시작 (단어 학습 상태 초기화)
+export interface TermReset {
+  id: string
+  class_id: string
+  label: string
+  student_count: number
+  restored_at: string | null
+  created_at: string
+}
+
+/** 초기화 직전 한 학생의 단어 학습 상태 요약 */
+export interface TermArchive {
+  reset_id: string
+  student_id: string
+  known: number
+  unknown: number
+  starred: number
+  wrong_note: number
+  label: string
+  created_at: string
+  restored_at: string | null
 }
 
 // 5단계: 수업 복습
@@ -348,4 +372,12 @@ export interface Api {
   lessonStudy(lessonId: string): Promise<StudyItem[]>
   lessonAnswer(lessonId: string, questionId: string, choice: number): Promise<StudyAnswer>
   lessonStudyReset(lessonId: string): Promise<void>
+
+  // 6단계: 새 달 시작
+  listTermResets(classId: string): Promise<TermReset[]>
+  studentArchives(studentId: string): Promise<TermArchive[]>
+  resetClassWords(classId: string, label: string): Promise<number>
+  restoreClassWords(resetId: string): Promise<number>
+  /** 학생: 내 반에서 가장 최근의 새 달 시작 + 내 지난 기록 */
+  myLatestReset(): Promise<{ reset: TermReset; archive: TermArchive | null } | null>
 }

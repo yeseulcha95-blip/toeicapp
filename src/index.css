@@ -273,3 +273,7 @@ table.list.compact td, table.list.compact th { padding: 8px 10px; }
 .bad-card { border-color: var(--orange); background: var(--orange-soft); }
 .chip.red { background: #fdecea; border-color: transparent; color: #c62828; }
 .reminder { border-color: var(--orange); }
+
+/* 6단계: 새 달 시작 */
+.term-list { margin: 0; padding-left: 18px; line-height: 1.7; }
+.term-note { border: 1px solid var(--indigo); background: var(--indigo-soft, #eef0ff); }
