@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, Attempt, ClassRow, Enrollment, Preadd, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, Test, Word } from './types'
-import { usernameToEmail } from './util'
+import type { Api, Attempt, ClassRow, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, Test, TimerLog, Word } from './types'
+import { kstDate, usernameToEmail } from './util'
 
 function friendly(message: string): string {
   if (/Invalid login credentials/i.test(message)) return '아이디 또는 비밀번호가 맞지 않아요.'
@@ -312,6 +312,88 @@ export function createSupabaseApi(url: string, key: string): Api {
     async reviewTest(tid) {
       return check(await sb.rpc('review_test', { p_test: tid })) as ReviewItem[]
     },
+    // ---------- 4단계 ----------
+    async checkIn() {
+      return check(await sb.rpc('check_in')) as string
+    },
+
+    async myAttendance() {
+      const id = await uid()
+      const rows = check(await sb.from('attendance').select('date').eq('student_id', id).order('date')) as { date: string }[]
+      return rows.map((r) => r.date)
+    },
+
+    async myPlanner(from, to) {
+      const id = await uid()
+      return check(await sb.from('planner_items').select('*').eq('student_id', id).gte('date', from).lte('date', to).order('created_at')) as PlannerItem[]
+    },
+
+    async addPlanner(date, text) {
+      const id = await uid()
+      return check(await sb.from('planner_items').insert({ student_id: id, date, text }).select().single()) as PlannerItem
+    },
+
+    async updatePlanner(pid, patch) {
+      check(await sb.from('planner_items').update(patch).eq('id', pid))
+    },
+
+    async deletePlanner(pid) {
+      check(await sb.from('planner_items').delete().eq('id', pid))
+    },
+
+    async saveTimer(startedAt, seconds) {
+      const id = await uid()
+      const sec = Math.min(86400, Math.max(1, Math.round(seconds)))
+      check(await sb.from('timer_logs').insert({ student_id: id, date: kstDate(startedAt), started_at: startedAt, seconds: sec }))
+    },
+
+    async myTimerLogs(from, to) {
+      const id = await uid()
+      return check(await sb.from('timer_logs').select('*').eq('student_id', id).gte('date', from).lte('date', to).order('started_at')) as TimerLog[]
+    },
+
+    async presencePing(active, startedAt) {
+      check(await sb.rpc('presence_ping', { p_active: active, p_started: startedAt ?? null }))
+    },
+
+    async studyingNow() {
+      return check(await sb.rpc('studying_now')) as Presence[]
+    },
+
+    async studentReport(sid) {
+      const student = check(await sb.from('profiles').select('*').eq('id', sid).single()) as Profile
+      const att = check(await sb.from('attendance').select('date').eq('student_id', sid).order('date')) as { date: string }[]
+      const timer = await fetchAll<TimerLog>((f, t) => sb.from('timer_logs').select('*').eq('student_id', sid).order('started_at').range(f, t))
+      const sessions = await fetchAll<StudySession>((f, t) => sb.from('study_sessions').select('*').eq('student_id', sid).order('created_at').range(f, t))
+      const attempts = check(await sb.from('test_attempts').select('*, test:tests(title)').eq('student_id', sid).order('submitted_at')) as (Attempt & { test: { title: string } | null })[]
+      const planner = await fetchAll<PlannerItem>((f, t) => sb.from('planner_items').select('*').eq('student_id', sid).order('date').range(f, t))
+      const prog = await fetchAll<{ word_id: number; status: string | null; starred: boolean; in_wrong_note: boolean }>((f, t) =>
+        sb.from('card_progress').select('word_id, status, starred, in_wrong_note').eq('student_id', sid).range(f, t),
+      )
+      const words = await this.listWords()
+      const dayOf = new Map(words.map((w) => [w.id, w.day]))
+      const progress = { known: 0, unknown: 0, starred: 0, wrongNote: 0, knownByDay: {} as Record<number, number> }
+      for (const r of prog) {
+        if (r.status === 'known') {
+          progress.known++
+          const d = dayOf.get(r.word_id)
+          if (d) progress.knownByDay[d] = (progress.knownByDay[d] ?? 0) + 1
+        }
+        if (r.status === 'unknown') progress.unknown++
+        if (r.starred) progress.starred++
+        if (r.in_wrong_note) progress.wrongNote++
+      }
+      return {
+        student,
+        attendance: att.map((r) => r.date),
+        timer,
+        sessions,
+        attempts: attempts.map(({ test, ...a }) => ({ ...a, test_title: test?.title ?? '(삭제된 테스트)' })),
+        planner,
+        progress,
+      }
+    },
+
   }
   return api
 }

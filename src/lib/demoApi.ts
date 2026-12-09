@@ -1,9 +1,9 @@
 // 체험 모드: Supabase 연결 전에도 앱을 눌러 볼 수 있도록 브라우저 안(localStorage)에 가짜 데이터를 둡니다.
 // 실제 서버와 같은 규칙(초대 코드, 승인, 퇴원 시 학습 기록 삭제 등)을 흉내 냅니다.
-import type { Api, Attempt, ClassRow, Enrollment, Preadd, Profile, Progress, Question, StudentStats, StudySession, Test, Word } from './types'
+import type { Api, Attempt, ClassRow, Enrollment, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, Test, TimerLog, Word } from './types'
 import demoQuestions from '../data/demo-questions.json'
 import demoWords from '../data/demo-words.json'
-import { digits } from './util'
+import { addDays, digits, kstDate } from './util'
 
 interface DB {
   users: (Profile & { password: string })[]
@@ -16,10 +16,14 @@ interface DB {
   tests?: Test[]
   testQuestions?: { test_id: string; question_id: string; position: number }[]
   attempts?: Attempt[]
+  attendance?: { student_id: string; date: string }[]
+  planner?: PlannerItem[]
+  timer?: TimerLog[]
+  presence?: { student_id: string; started_at: string; last_seen: number }[]
   session: string | null
 }
 
-const KEY = 'chalyeok-demo-v3'
+const KEY = 'chalyeok-demo-v4'
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 const uuid = () => crypto.randomUUID()
@@ -73,8 +77,34 @@ function seed(): DB {
     tests: [],
     testQuestions: [],
     attempts: [],
+    ...demoStage4(),
     session: null,
   }
+}
+
+// 4단계 체험용 기록: 최근 3주 동안의 출석·타이머·플래너
+function demoStage4(): Pick<DB, 'attendance' | 'planner' | 'timer'> {
+  const today = kstDate()
+  const attendance: { student_id: string; date: string }[] = []
+  const timer: TimerLog[] = []
+  const planner: PlannerItem[] = []
+  const plan = (student_id: string, date: string, text: string, done: boolean) =>
+    planner.push({ id: uuid(), student_id, date, text, done, created_at: `${date}T09:00:00+09:00` })
+  for (let i = 20; i >= 1; i--) {
+    const date = addDays(today, -i)
+    for (const [sid, skip, base] of [['s-jimin', 3, 35], ['s-haneul', 5, 55], ['s-seojun', 2, 20]] as const) {
+      if (i % skip === 0) continue
+      attendance.push({ student_id: sid, date })
+      const sec = (base + ((i * 7) % 30)) * 60
+      timer.push({ id: uuid(), student_id: sid, date, started_at: `${date}T20:00:00+09:00`, seconds: sec, created_at: `${date}T21:00:00+09:00` })
+    }
+  }
+  plan('s-jimin', addDays(today, -1), 'Day 1 암기카드 끝내기', true)
+  plan('s-jimin', addDays(today, -1), '리콜학습 1회', false)
+  plan('s-jimin', today, 'Day 1 테스트 보기', false)
+  plan('s-jimin', today, '오답노트 복습', false)
+  plan('s-haneul', addDays(today, -2), 'Day 1 리콜학습', true)
+  return { attendance, planner, timer }
 }
 
 function load(): DB {
@@ -264,6 +294,9 @@ export function createDemoApi(): Api {
         db.progress = db.progress.filter((p) => p.student_id !== e.student_id)
         db.sessions = (db.sessions ?? []).filter((x) => x.student_id !== e.student_id)
         db.attempts = (db.attempts ?? []).filter((x) => x.student_id !== e.student_id)
+        db.attendance = (db.attendance ?? []).filter((x) => x.student_id !== e.student_id)
+        db.planner = (db.planner ?? []).filter((x) => x.student_id !== e.student_id)
+        db.timer = (db.timer ?? []).filter((x) => x.student_id !== e.student_id)
       }
       commit()
     },
@@ -469,6 +502,116 @@ export function createDemoApi(): Api {
     async mySessions() {
       const id = me().id
       return (db.sessions ?? []).filter((x) => x.student_id === id).reverse()
+    },
+
+    // ---------- 4단계 ----------
+    async checkIn() {
+      await wait()
+      const id = me().id
+      if (!isActive(id)) throw new Error('재원 중인 학생만 출석할 수 있어요')
+      const date = kstDate()
+      db.attendance ??= []
+      if (!db.attendance.some((a) => a.student_id === id && a.date === date)) db.attendance.push({ student_id: id, date })
+      commit()
+      return date
+    },
+
+    async myAttendance() {
+      const id = me().id
+      return (db.attendance ?? []).filter((a) => a.student_id === id).map((a) => a.date).sort()
+    },
+
+    async myPlanner(from, to) {
+      const id = me().id
+      return (db.planner ?? []).filter((x) => x.student_id === id && x.date >= from && x.date <= to).map((x) => ({ ...x }))
+    },
+
+    async addPlanner(date, text) {
+      const id = me().id
+      if (!isActive(id)) throw new Error('재원 중인 학생만 쓸 수 있어요')
+      const t = text.trim().slice(0, 200)
+      if (!t) throw new Error('할 일을 입력해 주세요')
+      const item: PlannerItem = { id: uuid(), student_id: id, date, text: t, done: false, created_at: now() }
+      ;(db.planner ??= []).push(item)
+      commit()
+      return { ...item }
+    },
+
+    async updatePlanner(pid, patch) {
+      const it = (db.planner ?? []).find((x) => x.id === pid && x.student_id === me().id)
+      if (it) Object.assign(it, patch)
+      commit()
+    },
+
+    async deletePlanner(pid) {
+      db.planner = (db.planner ?? []).filter((x) => !(x.id === pid && x.student_id === me().id))
+      commit()
+    },
+
+    async saveTimer(startedAt, seconds) {
+      const id = me().id
+      if (!isActive(id)) return
+      const sec = Math.min(86400, Math.max(1, Math.round(seconds)))
+      ;(db.timer ??= []).push({ id: uuid(), student_id: id, date: kstDate(startedAt), started_at: startedAt, seconds: sec, created_at: now() })
+      commit()
+    },
+
+    async myTimerLogs(from, to) {
+      const id = me().id
+      return (db.timer ?? []).filter((x) => x.student_id === id && x.date >= from && x.date <= to)
+    },
+
+    async presencePing(active, startedAt) {
+      const id = me().id
+      db.presence = (db.presence ?? []).filter((p) => p.student_id !== id)
+      if (active && isActive(id)) db.presence.push({ student_id: id, started_at: startedAt ?? now(), last_seen: Date.now() })
+      commit()
+    },
+
+    async studyingNow() {
+      const id = me().id
+      const myClasses = new Set(db.enrollments.filter((e) => e.student_id === id && e.status === 'active').map((e) => e.class_id))
+      const mates = new Set(db.enrollments.filter((e) => myClasses.has(e.class_id) && e.status === 'active').map((e) => e.student_id))
+      const name = (sid: string) => db.users.find((u) => u.id === sid)?.name ?? ''
+      const out = (db.presence ?? [])
+        .filter((p) => Date.now() - p.last_seen < 90000 && (p.student_id === id || mates.has(p.student_id)))
+        .map((p) => ({ student_id: p.student_id, name: name(p.student_id), started_at: p.started_at, me: p.student_id === id }))
+      // 체험 모드: 같은 반 친구 한 명이 공부 중인 것처럼 보여줌
+      if (mates.has('s-haneul') && id !== 's-haneul') {
+        const t = new Date()
+        t.setMinutes(t.getMinutes() - (25 + (t.getMinutes() % 10)))
+        out.push({ student_id: 's-haneul', name: name('s-haneul'), started_at: t.toISOString(), me: false })
+      }
+      return out
+    },
+
+    async studentReport(sid) {
+      const u = db.users.find((x) => x.id === sid)
+      if (!u) throw new Error('학생을 찾을 수 없어요')
+      const teaches = db.enrollments.some((e) => e.student_id === sid && db.classes.some((c) => c.id === e.class_id && c.teacher_id === me().id))
+      if (!teaches) throw new Error('내 반 학생이 아니에요')
+      const words = demoWords as Word[]
+      const dayOf = new Map(words.map((w) => [w.id, w.day]))
+      const progress = { known: 0, unknown: 0, starred: 0, wrongNote: 0, knownByDay: {} as Record<number, number> }
+      for (const r of db.progress.filter((p) => p.student_id === sid)) {
+        if (r.status === 'known') {
+          progress.known++
+          const d = dayOf.get(r.word_id)
+          if (d) progress.knownByDay[d] = (progress.knownByDay[d] ?? 0) + 1
+        }
+        if (r.status === 'unknown') progress.unknown++
+        if (r.starred) progress.starred++
+        if (r.in_wrong_note) progress.wrongNote++
+      }
+      return {
+        student: strip(u),
+        attendance: (db.attendance ?? []).filter((a) => a.student_id === sid).map((a) => a.date).sort(),
+        timer: (db.timer ?? []).filter((x) => x.student_id === sid),
+        sessions: (db.sessions ?? []).filter((x) => x.student_id === sid),
+        attempts: (db.attempts ?? []).filter((x) => x.student_id === sid).map((a) => ({ ...a, test_title: (db.tests ?? []).find((t) => t.id === a.test_id)?.title ?? '(삭제된 테스트)' })),
+        planner: (db.planner ?? []).filter((x) => x.student_id === sid),
+        progress,
+      }
     },
   }
 }

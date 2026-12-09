@@ -60,3 +60,36 @@ export function copyText(text: string) {
 export function errMsg(e: unknown) {
   return e instanceof Error ? e.message : String(e)
 }
+
+// ---------- 4단계: 한국 시간 기준 날짜 ----------
+const KST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' })
+/** 한국 시간 기준 YYYY-MM-DD */
+export function kstDate(d: Date | string = new Date()) {
+  return KST.format(typeof d === 'string' ? new Date(d) : d)
+}
+/** YYYY-MM-DD 에 n일 더하기 */
+export function addDays(ymd: string, n: number) {
+  const [y, m, d] = ymd.split('-').map(Number)
+  const t = new Date(Date.UTC(y, m - 1, d + n))
+  return t.toISOString().slice(0, 10)
+}
+/** 그 달의 첫날·마지막날 */
+export function monthRange(ym: string) {
+  const [y, m] = ym.split('-').map(Number)
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  return { from: `${ym}-01`, to: `${ym}-${String(last).padStart(2, '0')}`, days: last, firstDow: new Date(Date.UTC(y, m - 1, 1)).getUTCDay() }
+}
+/** 초 → '1시간 5분' */
+export function hm(sec: number) {
+  const m = Math.round(sec / 60)
+  if (m < 60) return `${m}분`
+  return `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}`
+}
+/** 오늘부터 거꾸로 이어진 출석 일수 */
+export function streak(dates: string[], today = kstDate()) {
+  const set = new Set(dates)
+  let n = 0
+  let d = set.has(today) ? today : addDays(today, -1)
+  while (set.has(d)) { n++; d = addDays(d, -1) }
+  return n
+}

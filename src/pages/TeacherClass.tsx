@@ -214,7 +214,12 @@ export default function TeacherClass() {
                           </>
                         )
                       })()}
-                      <td><button className="btn sm danger" onClick={() => setModal({ withdraw: [e] })}>퇴원</button></td>
+                      <td>
+                        <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                          <Link className="btn sm" to={`/t/report/${e.student_id}?class=${cls.id}`}>리포트</Link>
+                          <button className="btn sm danger" onClick={() => setModal({ withdraw: [e] })}>퇴원</button>
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

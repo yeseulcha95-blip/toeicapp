@@ -6,7 +6,7 @@ import type { Attempt, Enrollment, Progress, Test, Word } from '../lib/types'
 import { studentTestState } from './StudentTest'
 import { Bar, Icon } from '../components/ui'
 import { JoinForm } from './Join'
-import { errMsg } from '../lib/util'
+import { errMsg, hm, kstDate, streak } from '../lib/util'
 
 export function lastDay(): number | null {
   let v = 0
@@ -28,6 +28,10 @@ export default function StudentHome() {
   const [tick, setTick] = useState(0)
   const [tests, setTests] = useState<Test[]>([])
   const [attempts, setAttempts] = useState<Attempt[]>([])
+  const [att, setAtt] = useState<string[] | null>(null)
+  const [todaySec, setTodaySec] = useState(0)
+  const [checking, setChecking] = useState(false)
+  const todayKst = kstDate()
 
   useEffect(() => {
     let alive = true
@@ -43,6 +47,10 @@ export default function StudentHome() {
           if (!alive) return
           setTests(t)
           setAttempts(a)
+          const [at, logs] = await Promise.all([api.myAttendance(), api.myTimerLogs(todayKst, todayKst)])
+          if (!alive) return
+          setAtt(at)
+          setTodaySec(logs.reduce((s2, l) => s2 + l.seconds, 0))
         }
       } catch (e) {
         setErr(errMsg(e))
@@ -74,6 +82,20 @@ export default function StudentHome() {
   const cont = lastDay() ?? 1
   const contStat = days.find(([d]) => d === cont)?.[1]
   const today = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' })
+  const attended = !!att?.includes(todayKst)
+
+  async function checkIn() {
+    setChecking(true)
+    setErr('')
+    try {
+      const d = await api.checkIn()
+      setAtt((a) => (a && !a.includes(d) ? [...a, d] : a ?? [d]))
+    } catch (e) {
+      setErr(errMsg(e))
+    } finally {
+      setChecking(false)
+    }
+  }
 
   return (
     <div className="mobile">
@@ -124,6 +146,31 @@ export default function StudentHome() {
 
       {enrolls && canStudy && days.length > 0 && (
         <>
+          {!isTeacher && att && (
+            <>
+              <div className="card attend-card">
+                <div className="grow">
+                  <div className="tiny muted">{attended ? '오늘 출석 완료' : '오늘 아직 출석 전이에요'}</div>
+                  <div className="big">{streak(att, todayKst)}일 연속 출석</div>
+                </div>
+                {attended ? (
+                  <span className="chip green" style={{ fontSize: 14, padding: '6px 12px' }}>출석 완료</span>
+                ) : (
+                  <button className="btn primary" onClick={checkIn} disabled={checking}>출석하기</button>
+                )}
+              </div>
+              <div className="quick">
+                <Link to="/s/timer">
+                  <span className="bold">공부 타이머</span>
+                  <span className="tiny muted">오늘 {hm(todaySec)}</span>
+                </Link>
+                <Link to="/s/calendar">
+                  <span className="bold">학습 캘린더</span>
+                  <span className="tiny muted">출석 · 할 일 · 기록</span>
+                </Link>
+              </div>
+            </>
+          )}
           <div className="card stack">
             <div className="between">
               <span className="small bold" style={{ color: 'var(--indigo)' }}>이어서 학습</span>

@@ -205,3 +205,51 @@ select.input { appearance: auto; }
 .pos-badge { display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid var(--indigo); color: var(--indigo); background: #fff; border-radius: 999px; padding: 0 8px; height: 1.6em; font-size: 0.8em; font-weight: 700; line-height: 1; margin-right: 6px; vertical-align: 0.08em; white-space: nowrap; flex: none; }
 .pos-sep { margin-left: 10px; }
 .meaning-row .pos-badge { font-size: 13px; height: 24px; padding: 0 10px; }
+
+/* ---------- 4단계: 출석 · 캘린더 · 타이머 · 리포트 ---------- */
+.mini-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stat { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 2px; }
+.stat b { font-size: 20px; font-weight: 800; color: var(--ink); }
+.report-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-dow { text-align: center; font-size: 12px; color: var(--muted); padding: 4px 0; }
+.cal-dow.sun { color: var(--orange); }
+.cal-day { position: relative; aspect-ratio: 1 / 1.1; min-height: 44px; border: 1px solid transparent; border-radius: 10px; background: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 5px 0 0; gap: 1px; cursor: pointer; color: var(--ink); font: inherit; }
+.cal-day .n { font-size: 13px; font-weight: 700; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; }
+.cal-day .m { font-size: 10px; color: var(--indigo); font-weight: 700; min-height: 12px; }
+.cal-day .p { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--orange); }
+.cal-day .p.done { background: var(--ok); }
+.cal-day.att .n { background: var(--indigo); color: #fff; }
+.cal-day.today .n { box-shadow: 0 0 0 2px var(--orange); }
+.cal-day.sel { border-color: var(--indigo); background: var(--indigo-soft); }
+.legend { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.legend.att { background: var(--indigo); }
+.legend.plan { width: 6px; height: 6px; background: var(--orange); }
+.legend.plan.done { background: var(--ok); }
+.legend.bar { border-radius: 2px; background: #9fa8da; }
+.plan-item { display: flex; align-items: center; gap: 6px; min-height: 40px; border-bottom: 1px solid var(--line); }
+
+.attend-card { display: flex; align-items: center; gap: 12px; }
+.attend-card .big { font-size: 22px; font-weight: 800; }
+.quick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.quick a { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px; color: var(--ink); display: flex; flex-direction: column; gap: 4px; }
+
+.timer-clock { font-size: 56px; font-weight: 800; letter-spacing: 1px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.timer-clock.on { color: var(--ink); }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px #e7f5ee; }
+
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 140px; padding-top: 8px; overflow-x: auto; }
+.bar-col { flex: 1 0 14px; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; }
+.bar-v { width: 100%; max-width: 18px; background: #9fa8da; border-radius: 3px 3px 0 0; }
+.att-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.att-dot.on { background: var(--indigo); }
+.bar-col .d { font-size: 10px; }
+table.list.compact td, table.list.compact th { padding: 8px 10px; }
+
+@media print {
+  .no-print, .t-header, header, nav, .demo-flag { display: none !important; }
+  body { background: #fff; }
+  .report .card, .report .stat { break-inside: avoid; border-color: #ccc; }
+  main.wide { padding: 0; max-width: none; }
+}

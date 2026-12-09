@@ -144,6 +144,42 @@ export interface ReviewItem extends StudentQuestion {
   my_choice: number
 }
 
+// 4단계: 출석·플래너·타이머·리포트
+export interface PlannerItem {
+  id: string
+  student_id: string
+  date: string // YYYY-MM-DD (한국 시간)
+  text: string
+  done: boolean
+  created_at: string
+}
+
+export interface TimerLog {
+  id: string
+  student_id: string
+  date: string
+  started_at: string
+  seconds: number
+  created_at: string
+}
+
+export interface Presence {
+  student_id: string
+  name: string
+  started_at: string
+  me: boolean
+}
+
+export interface StudentReport {
+  student: Profile
+  attendance: string[]
+  timer: TimerLog[]
+  sessions: StudySession[]
+  attempts: (Attempt & { test_title: string })[]
+  planner: PlannerItem[]
+  progress: { known: number; unknown: number; starred: number; wrongNote: number; knownByDay: Record<number, number> }
+}
+
 export interface SignUpInput {
   username: string
   password: string
@@ -203,4 +239,19 @@ export interface Api {
   startTest(id: string): Promise<StudentQuestion[]>
   submitTest(id: string, answers: Record<string, number>, seconds: number): Promise<{ score: number; total: number }>
   reviewTest(id: string): Promise<ReviewItem[]>
+
+  // 4단계: 학생
+  checkIn(): Promise<string>
+  myAttendance(): Promise<string[]>
+  myPlanner(from: string, to: string): Promise<PlannerItem[]>
+  addPlanner(date: string, text: string): Promise<PlannerItem>
+  updatePlanner(id: string, patch: Partial<Pick<PlannerItem, 'text' | 'done'>>): Promise<void>
+  deletePlanner(id: string): Promise<void>
+  saveTimer(startedAt: string, seconds: number): Promise<void>
+  myTimerLogs(from: string, to: string): Promise<TimerLog[]>
+  presencePing(active: boolean, startedAt?: string): Promise<void>
+  studyingNow(): Promise<Presence[]>
+
+  // 4단계: 선생님
+  studentReport(studentId: string): Promise<StudentReport>
 }

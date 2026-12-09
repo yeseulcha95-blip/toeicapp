@@ -1,0 +1,195 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api } from '../lib/api'
+import type { Attempt, PlannerItem, StudySession, TimerLog } from '../lib/types'
+import { BackButton, Icon } from '../components/ui'
+import { addDays, errMsg, hm, kstDate, monthRange, streak } from '../lib/util'
+
+const DOW = ['일', '월', '화', '수', '목', '금', '토']
+
+function shiftMonth(ym: string, n: number) {
+  const [y, m] = ym.split('-').map(Number)
+  const d = new Date(Date.UTC(y, m - 1 + n, 1))
+  return d.toISOString().slice(0, 7)
+}
+
+/** 출석·공부 시간·플래너를 한 달 달력으로 보여주고, 날짜를 누르면 그날 기록과 할 일을 보여줘요. */
+export default function StudentCalendar() {
+  const today = kstDate()
+  const [ym, setYm] = useState(today.slice(0, 7))
+  const [sel, setSel] = useState(today)
+  const [att, setAtt] = useState<string[]>([])
+  const [timer, setTimer] = useState<TimerLog[]>([])
+  const [plan, setPlan] = useState<PlannerItem[]>([])
+  const [sessions, setSessions] = useState<StudySession[]>([])
+  const [attempts, setAttempts] = useState<Attempt[]>([])
+  const [text, setText] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const r = monthRange(ym)
+
+  const load = useCallback(async () => {
+    try {
+      const [a, t, p, s, at] = await Promise.all([api.myAttendance(), api.myTimerLogs(r.from, r.to), api.myPlanner(r.from, r.to), api.mySessions(), api.myAttempts()])
+      setAtt(a)
+      setTimer(t)
+      setPlan(p)
+      setSessions(s)
+      setAttempts(at)
+    } catch (e) {
+      setErr(errMsg(e))
+    }
+  }, [r.from, r.to])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const attSet = useMemo(() => new Set(att), [att])
+  const secByDay = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const t of timer) m.set(t.date, (m.get(t.date) ?? 0) + t.seconds)
+    return m
+  }, [timer])
+  const planByDay = useMemo(() => {
+    const m = new Map<string, PlannerItem[]>()
+    for (const p of plan) m.set(p.date, [...(m.get(p.date) ?? []), p])
+    return m
+  }, [plan])
+
+  const monthAtt = att.filter((d) => d >= r.from && d <= r.to).length
+  const monthSec = timer.reduce((s, t) => s + t.seconds, 0)
+  const planDone = plan.filter((p) => p.done).length
+  const selPlan = planByDay.get(sel) ?? []
+  const selSessions = sessions.filter((s) => s.created_at && kstDate(s.created_at) === sel)
+  const selAttempts = attempts.filter((a) => kstDate(a.submitted_at) === sel)
+
+  async function add() {
+    if (!text.trim()) return
+    setBusy(true)
+    setErr('')
+    try {
+      const it = await api.addPlanner(sel, text)
+      setPlan((p) => [...p, it])
+      setText('')
+    } catch (e) {
+      setErr(errMsg(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function toggle(it: PlannerItem) {
+    const done = !it.done
+    setPlan((p) => p.map((x) => (x.id === it.id ? { ...x, done } : x)))
+    try {
+      await api.updatePlanner(it.id, { done })
+    } catch (e) {
+      setErr(errMsg(e))
+      load()
+    }
+  }
+
+  async function remove(it: PlannerItem) {
+    setPlan((p) => p.filter((x) => x.id !== it.id))
+    try {
+      await api.deletePlanner(it.id)
+    } catch (e) {
+      setErr(errMsg(e))
+      load()
+    }
+  }
+
+  const cells: (string | null)[] = [...Array(r.firstDow).fill(null), ...Array.from({ length: r.days }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`)]
+  const [yy, mm] = ym.split('-').map(Number)
+  const selLabel = new Date(`${sel}T12:00:00+09:00`).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' })
+
+  return (
+    <div className="mobile">
+      <div className="row">
+        <BackButton to="/s" />
+        <h1 style={{ fontSize: 18, fontWeight: 800 }}>학습 캘린더</h1>
+      </div>
+
+      {err && <div className="error">{err}</div>}
+
+      <div className="mini-stats">
+        <div className="stat"><span className="tiny muted">이번 달 출석</span><b>{monthAtt}일</b></div>
+        <div className="stat"><span className="tiny muted">연속 출석</span><b>{streak(att, today)}일</b></div>
+        <div className="stat"><span className="tiny muted">공부 시간</span><b>{hm(monthSec)}</b></div>
+      </div>
+
+      <div className="card" style={{ padding: 14 }}>
+        <div className="between" style={{ marginBottom: 10 }}>
+          <button className="icon-btn" aria-label="이전 달" onClick={() => setYm(shiftMonth(ym, -1))}>{Icon.back(20)}</button>
+          <b>{yy}년 {mm}월</b>
+          <button className="icon-btn" aria-label="다음 달" onClick={() => setYm(shiftMonth(ym, 1))}>{Icon.next(20)}</button>
+        </div>
+        <div className="cal">
+          {DOW.map((d, i) => <div key={d} className={`cal-dow ${i === 0 ? 'sun' : ''}`}>{d}</div>)}
+          {cells.map((d, i) => {
+            if (!d) return <div key={`e${i}`} />
+            const sec = secByDay.get(d) ?? 0
+            const items = planByDay.get(d) ?? []
+            const allDone = items.length > 0 && items.every((x) => x.done)
+            return (
+              <button
+                key={d}
+                className={`cal-day ${d === sel ? 'sel' : ''} ${d === today ? 'today' : ''} ${attSet.has(d) ? 'att' : ''}`}
+                onClick={() => setSel(d)}
+                aria-label={`${Number(d.slice(8))}일${attSet.has(d) ? ', 출석' : ''}${sec ? `, 공부 ${hm(sec)}` : ''}`}
+              >
+                <span className="n">{Number(d.slice(8))}</span>
+                <span className="m">{sec ? `${Math.round(sec / 60)}분` : ''}</span>
+                {items.length > 0 && <span className={`p ${allDone ? 'done' : ''}`} />}
+              </button>
+            )
+          })}
+        </div>
+        <div className="row tiny muted" style={{ gap: 12, marginTop: 10, flexWrap: 'wrap' }}>
+          <span className="row" style={{ gap: 4 }}><span className="legend att" /> 출석</span>
+          <span className="row" style={{ gap: 4 }}><span className="legend plan" /> 할 일 있음</span>
+          <span className="row" style={{ gap: 4 }}><span className="legend plan done" /> 할 일 완료</span>
+          <span>숫자 = 타이머 공부 시간</span>
+        </div>
+      </div>
+
+      <div className="card stack">
+        <div className="between">
+          <b>{selLabel}</b>
+          {attSet.has(sel) ? <span className="chip green">출석</span> : <span className="chip">미출석</span>}
+        </div>
+        <div className="small muted" style={{ lineHeight: 1.6 }}>
+          공부 시간 {hm(secByDay.get(sel) ?? 0)}
+          {selSessions.length > 0 && ` · 리콜 ${selSessions.filter((s) => s.mode === 'recall').length}회 · Day 테스트 ${selSessions.filter((s) => s.mode === 'test').length}회`}
+          {selAttempts.length > 0 && ` · 선생님 테스트 ${selAttempts.length}회`}
+        </div>
+
+        <div className="bold small" style={{ marginTop: 4 }}>할 일 {selPlan.length > 0 && <span className="muted">({selPlan.filter((x) => x.done).length}/{selPlan.length})</span>}</div>
+        {selPlan.length === 0 && <div className="tiny muted">아직 할 일이 없어요. 아래에 적어 보세요.</div>}
+        {selPlan.map((it) => (
+          <div key={it.id} className="plan-item">
+            <label className="check grow" style={{ alignItems: 'center' }}>
+              <input type="checkbox" checked={it.done} onChange={() => toggle(it)} />
+              <span style={{ textDecoration: it.done ? 'line-through' : 'none', color: it.done ? 'var(--muted)' : 'var(--ink)' }}>{it.text}</span>
+            </label>
+            <button className="icon-btn" aria-label={`${it.text} 지우기`} onClick={() => remove(it)}>{Icon.close(18)}</button>
+          </div>
+        ))}
+        <form className="row" onSubmit={(e) => { e.preventDefault(); add() }}>
+          <input className="input grow" placeholder="예: Day 3 암기카드" value={text} maxLength={200} onChange={(e) => setText(e.target.value)} aria-label="할 일" />
+          <button className="btn primary" disabled={busy || !text.trim()}>추가</button>
+        </form>
+        {sel < today && <div className="tiny muted">지난 날짜에도 기록을 남길 수 있어요.</div>}
+        {sel === today && (
+          <div className="row" style={{ gap: 8 }}>
+            <button type="button" className="btn sm" onClick={() => setSel(addDays(today, 1))}>내일 계획 세우기</button>
+            <Link to="/s/timer" className="btn sm">공부 타이머</Link>
+          </div>
+        )}
+      </div>
+
+      <div className="tiny muted center">이번 달 할 일 {planDone}/{plan.length} 완료</div>
+    </div>
+  )
+}

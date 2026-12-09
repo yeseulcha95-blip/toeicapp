@@ -17,6 +17,9 @@ import TeacherTests from './pages/TeacherTests'
 import TeacherTestEdit from './pages/TeacherTestEdit'
 import TeacherBank from './pages/TeacherBank'
 import StudentTest from './pages/StudentTest'
+import StudentCalendar from './pages/StudentCalendar'
+import StudyTimer from './pages/StudyTimer'
+import TeacherReport from './pages/TeacherReport'
 
 function RequireLogin({ children, role }: { children: ReactNode; role?: 'teacher' }) {
   const { user, loading } = useSession()
@@ -52,6 +55,9 @@ export default function App() {
           <Route path="/s/tests/:id" element={<RequireLogin><StudentTest /></RequireLogin>} />
           <Route path="/t/tests" element={<RequireLogin role="teacher"><TeacherTests /></RequireLogin>} />
           <Route path="/t/tests/:id" element={<RequireLogin role="teacher"><TeacherTestEdit /></RequireLogin>} />
+          <Route path="/s/calendar" element={<RequireLogin><StudentCalendar /></RequireLogin>} />
+          <Route path="/s/timer" element={<RequireLogin><StudyTimer /></RequireLogin>} />
+          <Route path="/t/report/:id" element={<RequireLogin role="teacher"><TeacherReport /></RequireLogin>} />
           <Route path="/t/bank" element={<RequireLogin role="teacher"><TeacherBank /></RequireLogin>} />
           <Route path="/s/wrong" element={<Navigate to="/s/day/wrong" replace />} />
           <Route path="/settings" element={<RequireLogin><Settings /></RequireLogin>} />
