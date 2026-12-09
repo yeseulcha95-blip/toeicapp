@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, Attempt, ClassRow, ClassSeat, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, Test, TimerLog, Word } from './types'
+import type { Api, Attempt, ClassRow, ClassSeat, Lesson, LessonExtension, LessonSummary, StudyAnswer, StudyItem, StudyProgressRow, VideoProgress, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, Test, TimerLog, Word } from './types'
 import { kstDate, usernameToEmail } from './util'
 
 function friendly(message: string): string {
@@ -362,6 +362,85 @@ export function createSupabaseApi(url: string, key: string): Api {
 
     async classRoom() {
       return check(await sb.rpc('class_room')) as ClassSeat[]
+    },
+
+    // ---------- 5단계: 수업 복습 ----------
+    async listLessons() {
+      const id = await uid()
+      return check(await sb.from('lessons').select('*').eq('teacher_id', id).order('lesson_date', { ascending: false }).order('created_at', { ascending: false })) as Lesson[]
+    },
+
+    async getLesson(lid) {
+      const lesson = check(await sb.from('lessons').select('*').eq('id', lid).single()) as Lesson
+      const rows = check(await sb.from('lesson_questions').select('position, question:questions(*)').eq('lesson_id', lid).order('position')) as unknown as { question: Question }[]
+      const extensions = check(await sb.from('lesson_extensions').select('*').eq('lesson_id', lid)) as LessonExtension[]
+      const video = check(await sb.from('video_progress').select('*').eq('lesson_id', lid)) as VideoProgress[]
+      const study = await fetchAll<StudyProgressRow>((f, t) => sb.from('study_progress').select('*').eq('lesson_id', lid).range(f, t))
+      return { lesson, questions: rows.map((r) => r.question).filter(Boolean), extensions, video, study }
+    },
+
+    async createLesson(l) {
+      const id = await uid()
+      return check(await sb.from('lessons').insert({ ...l, teacher_id: id }).select('*').single()) as Lesson
+    },
+
+    async updateLesson(lid, patch) {
+      check(await sb.from('lessons').update(patch).eq('id', lid))
+    },
+
+    async setLessonQuestions(lid, qids) {
+      check(await sb.from('lesson_questions').delete().eq('lesson_id', lid))
+      if (qids.length === 0) return
+      check(await sb.from('lesson_questions').insert(qids.map((q, i) => ({ lesson_id: lid, question_id: q, position: i + 1 }))))
+    },
+
+    async deleteLesson(lid) {
+      check(await sb.from('lessons').delete().eq('id', lid))
+    },
+
+    async setExtension(lid, sid, due) {
+      if (due) check(await sb.from('lesson_extensions').upsert({ lesson_id: lid, student_id: sid, due }))
+      else check(await sb.from('lesson_extensions').delete().eq('lesson_id', lid).eq('student_id', sid))
+    },
+
+    async myLessons() {
+      const id = await uid()
+      const lessons = check(await sb.from('lessons').select('*').eq('status', 'published').order('lesson_date', { ascending: false })) as Lesson[]
+      if (lessons.length === 0) return []
+      const ids = lessons.map((l) => l.id)
+      const [lq, vp, sp, ext] = await Promise.all([
+        sb.from('lesson_questions').select('lesson_id').in('lesson_id', ids),
+        sb.from('video_progress').select('*').eq('student_id', id).in('lesson_id', ids),
+        sb.from('study_progress').select('lesson_id, cleared').eq('student_id', id).eq('cleared', true).in('lesson_id', ids),
+        sb.from('lesson_extensions').select('*').eq('student_id', id).in('lesson_id', ids),
+      ])
+      const qRows = check(lq) as { lesson_id: string }[]
+      const vRows = check(vp) as VideoProgress[]
+      const sRows = check(sp) as { lesson_id: string }[]
+      const eRows = check(ext) as LessonExtension[]
+      return lessons.map((l): LessonSummary => ({
+        ...l,
+        due: eRows.find((e) => e.lesson_id === l.id)?.due ?? l.video_due,
+        video: vRows.find((v) => v.lesson_id === l.id) ?? null,
+        qTotal: qRows.filter((r) => r.lesson_id === l.id).length,
+        qCleared: sRows.filter((r) => r.lesson_id === l.id).length,
+      }))
+    },
+
+    async saveVideoProgress(lid, add, duration, pos) {
+      check(await sb.rpc('save_video_progress', { p_lesson: lid, p_add: Math.round(add), p_duration: Math.round(duration), p_pos: Math.round(pos) }))
+    },
+
+    async lessonStudy(lid) {
+      return check(await sb.rpc('lesson_study', { p_lesson: lid })) as StudyItem[]
+    },
+
+    async lessonAnswer(lid, qid, choice) {
+      return check(await sb.rpc('lesson_answer', { p_lesson: lid, p_question: qid, p_choice: choice })) as StudyAnswer
+    },
+
+    async lessonStudyReset(lid) {
+      check(await sb.rpc('lesson_study_reset', { p_lesson: lid }))
     },
 
     async studentReport(sid) {

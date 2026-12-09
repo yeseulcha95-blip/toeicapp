@@ -1,6 +1,6 @@
 // 체험 모드: Supabase 연결 전에도 앱을 눌러 볼 수 있도록 브라우저 안(localStorage)에 가짜 데이터를 둡니다.
 // 실제 서버와 같은 규칙(초대 코드, 승인, 퇴원 시 학습 기록 삭제 등)을 흉내 냅니다.
-import type { Api, Attempt, ClassRow, Enrollment, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, Test, TimerLog, Word } from './types'
+import type { Api, Attempt, ClassRow, Enrollment, Lesson, LessonExtension, LessonSummary, StudyProgressRow, VideoProgress, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, Test, TimerLog, Word } from './types'
 import demoQuestions from '../data/demo-questions.json'
 import demoWords from '../data/demo-words.json'
 import { addDays, digits, kstDate, maskName } from './util'
@@ -20,10 +20,15 @@ interface DB {
   planner?: PlannerItem[]
   timer?: TimerLog[]
   presence?: { student_id: string; started_at: string; last_seen: number }[]
+  lessons?: Lesson[]
+  lessonQuestions?: { lesson_id: string; question_id: string; position: number }[]
+  extensions?: LessonExtension[]
+  video?: VideoProgress[]
+  study?: StudyProgressRow[]
   session: string | null
 }
 
-const KEY = 'chalyeok-demo-v5'
+const KEY = 'chalyeok-demo-v6'
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 const uuid = () => crypto.randomUUID()
@@ -82,7 +87,35 @@ function seed(): DB {
     testQuestions: [],
     attempts: [],
     ...demoStage4(),
+    ...demoStage5(),
     session: null,
+  }
+}
+
+// 5단계 체험용 수업 복습: 이번 주 수업(마감 이틀 뒤)과 지난 수업(마감 지남)
+function demoStage5(): Pick<DB, 'lessons' | 'lessonQuestions' | 'extensions' | 'video' | 'study'> {
+  const qs = (demoQuestions as Question[]).map((q) => q.id)
+  const mk = (id: string, daysAgoN: number, title: string, body: string, dueInDays: number): Lesson => ({
+    id, class_id: 'demo-class', teacher_id: 'demo-teacher', lesson_date: kstDate(daysAgo(daysAgoN)), title, body,
+    // 유튜브 IFrame API 공식 예제 영상
+    video_url: 'https://www.youtube.com/watch?v=M7lc1UVf-VE',
+    video_due: new Date(Date.now() + dueInDays * 86400000).toISOString(), status: 'published', created_at: daysAgo(daysAgoN),
+  })
+  const l1 = mk('demo-lesson-2', 0, 'Day 1 수업 복습 · Part 5 어휘', '오늘 수업 정리\n- Day 1 핵심 동사: adjust, replace, arrange\n- Part 5 어휘 문제는 빈칸 앞뒤 단어와의 짝(collocation)을 먼저 보세요.\n\n영상을 끝까지 보고 스터디 문제를 모두 통과하세요.', 2)
+  const l2 = mk('demo-lesson-1', 7, '오리엔테이션 · 공부 방법', '차력토익 공부 순서: 암기카드 → 리콜학습 → Day 테스트\n매일 출석하고 공부 타이머를 켜 주세요.', -2)
+  const lessonQuestions = [
+    ...qs.slice(0, 6).map((q, i) => ({ lesson_id: l1.id, question_id: q, position: i + 1 })),
+    ...qs.slice(6, 9).map((q, i) => ({ lesson_id: l2.id, question_id: q, position: i + 1 })),
+  ]
+  const vp = (lesson_id: string, student_id: string, watched: number, completed: boolean): VideoProgress => ({
+    lesson_id, student_id, watched_seconds: watched, duration: 300, last_pos: Math.min(watched, 300), completed, completed_at: completed ? daysAgo(1) : null, updated_at: daysAgo(1),
+  })
+  return {
+    lessons: [l1, l2],
+    lessonQuestions,
+    extensions: [{ lesson_id: l2.id, student_id: 's-seojun', due: new Date(Date.now() + 3 * 86400000).toISOString() }],
+    video: [vp(l2.id, 's-haneul', 300, true), vp(l2.id, 's-jimin', 280, true), vp(l2.id, 's-seojun', 90, false), vp(l1.id, 's-haneul', 150, false)],
+    study: qs.slice(6, 9).map((q) => ({ lesson_id: l2.id, student_id: 's-haneul', question_id: q, streak: 2, tries: 3, wrong: 1, cleared: true })),
   }
 }
 
@@ -305,6 +338,9 @@ export function createDemoApi(): Api {
         db.attendance = (db.attendance ?? []).filter((x) => x.student_id !== e.student_id)
         db.planner = (db.planner ?? []).filter((x) => x.student_id !== e.student_id)
         db.timer = (db.timer ?? []).filter((x) => x.student_id !== e.student_id)
+        db.video = (db.video ?? []).filter((x) => x.student_id !== e.student_id)
+        db.study = (db.study ?? []).filter((x) => x.student_id !== e.student_id)
+        db.extensions = (db.extensions ?? []).filter((x) => x.student_id !== e.student_id)
       }
       commit()
     },
@@ -615,6 +651,138 @@ export function createDemoApi(): Api {
         today_seconds: (db.timer ?? []).filter((t) => t.student_id === sid && t.date === today).reduce((s, t) => s + t.seconds, 0),
         me: sid === id,
       }))
+    },
+
+    // ---------- 5단계: 수업 복습 ----------
+    async listLessons() {
+      const mine = new Set(db.classes.filter((c) => c.teacher_id === me().id).map((c) => c.id))
+      return (db.lessons ?? []).filter((l) => mine.has(l.class_id)).sort((a, b) => b.lesson_date.localeCompare(a.lesson_date) || b.created_at.localeCompare(a.created_at))
+    },
+
+    async getLesson(lid) {
+      const lesson = (db.lessons ?? []).find((l) => l.id === lid)
+      if (!lesson) throw new Error('수업을 찾을 수 없어요')
+      myClass(lesson.class_id)
+      const qids = (db.lessonQuestions ?? []).filter((x) => x.lesson_id === lid).sort((a, b) => a.position - b.position).map((x) => x.question_id)
+      return {
+        lesson: { ...lesson },
+        questions: qids.map((id) => (db.questions ?? []).find((q) => q.id === id)).filter((q): q is Question => !!q),
+        extensions: (db.extensions ?? []).filter((x) => x.lesson_id === lid),
+        video: (db.video ?? []).filter((x) => x.lesson_id === lid),
+        study: (db.study ?? []).filter((x) => x.lesson_id === lid),
+      }
+    },
+
+    async createLesson(l) {
+      myClass(l.class_id)
+      const lesson: Lesson = { id: uuid(), teacher_id: me().id, body: '', video_url: '', video_due: null, status: 'draft', created_at: now(), ...l }
+      ;(db.lessons ??= []).push(lesson)
+      commit()
+      return { ...lesson }
+    },
+
+    async updateLesson(lid, patch) {
+      const l = (db.lessons ?? []).find((x) => x.id === lid)
+      if (!l) throw new Error('수업을 찾을 수 없어요')
+      myClass(l.class_id)
+      if (patch.class_id) myClass(patch.class_id)
+      Object.assign(l, patch)
+      commit()
+    },
+
+    async setLessonQuestions(lid, qids) {
+      db.lessonQuestions = (db.lessonQuestions ?? []).filter((x) => x.lesson_id !== lid)
+      qids.forEach((q, i) => db.lessonQuestions!.push({ lesson_id: lid, question_id: q, position: i + 1 }))
+      commit()
+    },
+
+    async deleteLesson(lid) {
+      db.lessons = (db.lessons ?? []).filter((x) => x.id !== lid)
+      db.lessonQuestions = (db.lessonQuestions ?? []).filter((x) => x.lesson_id !== lid)
+      db.extensions = (db.extensions ?? []).filter((x) => x.lesson_id !== lid)
+      db.video = (db.video ?? []).filter((x) => x.lesson_id !== lid)
+      db.study = (db.study ?? []).filter((x) => x.lesson_id !== lid)
+      commit()
+    },
+
+    async setExtension(lid, sid, due) {
+      db.extensions = (db.extensions ?? []).filter((x) => !(x.lesson_id === lid && x.student_id === sid))
+      if (due) db.extensions.push({ lesson_id: lid, student_id: sid, due })
+      commit()
+    },
+
+    async myLessons() {
+      const id = me().id
+      const cls = new Set(db.enrollments.filter((e) => e.student_id === id && e.status === 'active').map((e) => e.class_id))
+      return (db.lessons ?? [])
+        .filter((l) => l.status === 'published' && cls.has(l.class_id))
+        .sort((a, b) => b.lesson_date.localeCompare(a.lesson_date))
+        .map((l): LessonSummary => ({
+          ...l,
+          due: (db.extensions ?? []).find((e) => e.lesson_id === l.id && e.student_id === id)?.due ?? l.video_due,
+          video: (db.video ?? []).find((v) => v.lesson_id === l.id && v.student_id === id) ?? null,
+          qTotal: (db.lessonQuestions ?? []).filter((x) => x.lesson_id === l.id).length,
+          qCleared: (db.study ?? []).filter((x) => x.lesson_id === l.id && x.student_id === id && x.cleared).length,
+        }))
+    },
+
+    async saveVideoProgress(lid, add, duration, pos) {
+      const id = me().id
+      if (!(await this.myLessons()).some((l) => l.id === lid)) throw new Error('볼 수 없는 수업이에요')
+      db.video ??= []
+      let v = db.video.find((x) => x.lesson_id === lid && x.student_id === id)
+      if (!v) {
+        v = { lesson_id: lid, student_id: id, watched_seconds: 0, duration: 0, last_pos: 0, completed: false, completed_at: null, updated_at: now() }
+        db.video.push(v)
+      }
+      const dur = Math.max(v.duration, Math.round(duration))
+      v.duration = dur
+      v.watched_seconds = Math.min(v.watched_seconds + Math.min(Math.max(Math.round(add), 0), 600), dur * 3 || 1e9)
+      v.last_pos = Math.max(0, Math.round(pos))
+      v.updated_at = now()
+      if (!v.completed && dur > 0 && v.watched_seconds >= dur * 0.9) {
+        v.completed = true
+        v.completed_at = now()
+      }
+      commit()
+    },
+
+    async lessonStudy(lid) {
+      const id = me().id
+      if (!(await this.myLessons()).some((l) => l.id === lid)) throw new Error('볼 수 없는 수업이에요')
+      return (db.lessonQuestions ?? [])
+        .filter((x) => x.lesson_id === lid)
+        .sort((a, b) => a.position - b.position)
+        .map((x) => {
+          const q = (db.questions ?? []).find((y) => y.id === x.question_id)!
+          const sp = (db.study ?? []).find((y) => y.lesson_id === lid && y.question_id === q.id && y.student_id === id)
+          return { question_id: q.id, pos: x.position, kind: q.kind, prompt: q.prompt, choices: q.choices, streak: sp?.streak ?? 0, tries: sp?.tries ?? 0, cleared: sp?.cleared ?? false }
+        })
+    },
+
+    async lessonAnswer(lid, qid, choice) {
+      const id = me().id
+      if (!(db.lessonQuestions ?? []).some((x) => x.lesson_id === lid && x.question_id === qid)) throw new Error('이 수업의 문제가 아니에요')
+      const q = (db.questions ?? []).find((y) => y.id === qid)!
+      const ok = choice === q.answer
+      db.study ??= []
+      let sp = db.study.find((y) => y.lesson_id === lid && y.question_id === qid && y.student_id === id)
+      if (!sp) {
+        sp = { lesson_id: lid, student_id: id, question_id: qid, streak: 0, tries: 0, wrong: 0, cleared: false }
+        db.study.push(sp)
+      }
+      sp.streak = ok ? sp.streak + 1 : 0
+      sp.tries++
+      if (!ok) sp.wrong++
+      if (ok && sp.streak >= 2) sp.cleared = true
+      commit()
+      return { correct: ok, answer: q.answer, explanation: q.explanation, streak: sp.streak, cleared: sp.cleared }
+    },
+
+    async lessonStudyReset(lid) {
+      const id = me().id
+      db.study = (db.study ?? []).filter((y) => !(y.lesson_id === lid && y.student_id === id))
+      commit()
     },
 
     async studentReport(sid) {

@@ -1,0 +1,145 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { api } from '../lib/api'
+import type { LessonSummary } from '../lib/types'
+import { BackButton, Bar } from '../components/ui'
+import { VideoPlayer } from '../components/VideoPlayer'
+import { dueInfo, lessonDone, videoPct } from '../lib/lesson'
+import { errMsg } from '../lib/util'
+
+/** 수업 날짜 '12월 9일 (화)' */
+export function lessonDateLabel(d: string) {
+  return new Date(`${d}T12:00:00+09:00`).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' })
+}
+
+/** 글 안의 링크를 눌러서 열 수 있게 */
+export function Linkify({ text }: { text: string }) {
+  const parts = text.split(/(https?:\/\/[^\s]+)/g)
+  return (
+    <div className="lesson-body">
+      {parts.map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer">{p}</a> : <span key={i}>{p}</span>))}
+    </div>
+  )
+}
+
+function LessonStatus({ l }: { l: LessonSummary }) {
+  const done = lessonDone(l)
+  const due = dueInfo(l.due, done)
+  return (
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+      {l.video_url && <span className={`chip ${l.video?.completed ? 'green' : ''}`}>영상 {l.video?.completed ? '완료' : `${videoPct(l.video?.watched_seconds ?? 0, l.video?.duration ?? 0)}%`}</span>}
+      {l.qTotal > 0 && <span className={`chip ${l.qCleared >= l.qTotal ? 'green' : ''}`}>스터디 {l.qCleared}/{l.qTotal}</span>}
+      <span className={`chip ${due.tone === 'red' ? 'orange' : due.tone}`}>{due.text}</span>
+    </div>
+  )
+}
+
+/** 수업 복습 목록 */
+export default function StudentLessons() {
+  const [list, setList] = useState<LessonSummary[] | null>(null)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    api.myLessons().then(setList).catch((e) => setErr(errMsg(e)))
+  }, [])
+  const todo = (list ?? []).filter((l) => !lessonDone(l))
+  return (
+    <div className="mobile">
+      <div className="row">
+        <BackButton to="/s" />
+        <h1 style={{ fontSize: 18, fontWeight: 800 }}>수업 복습</h1>
+      </div>
+      {err && <div className="error">{err}</div>}
+      {!list && !err && <div className="muted center">불러오는 중…</div>}
+      {list && list.length === 0 && <div className="notice">아직 선생님이 올린 수업 복습이 없어요.</div>}
+      {list && list.length > 0 && <div className="small muted">남은 복습 {todo.length}개 · 영상은 90% 이상 보면 완료, 스터디는 문제마다 2번 연속 맞히면 통과예요.</div>}
+      {list?.map((l) => (
+        <Link key={l.id} to={`/s/lessons/${l.id}`} className="card stack" style={{ color: 'var(--ink)', gap: 8 }}>
+          <div className="between">
+            <span className="tiny muted">{lessonDateLabel(l.lesson_date)}</span>
+            {lessonDone(l) && <span className="chip green">복습 완료</span>}
+          </div>
+          <b style={{ fontSize: 16 }}>{l.title}</b>
+          <LessonStatus l={l} />
+        </Link>
+      ))}
+    </div>
+  )
+}
+
+/** 수업 하나: 자료 + 영상 + 스터디 시작 */
+export function StudentLesson() {
+  const { id = '' } = useParams()
+  const nav = useNavigate()
+  const [l, setL] = useState<LessonSummary | null>(null)
+  const [err, setErr] = useState('')
+  const load = useCallback(async () => {
+    try {
+      const all = await api.myLessons()
+      const found = all.find((x) => x.id === id)
+      if (!found) throw new Error('볼 수 없는 수업이에요')
+      setL(found)
+    } catch (e) {
+      setErr(errMsg(e))
+    }
+  }, [id])
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const onProgress = useCallback(
+    (add: number, duration: number, pos: number) => {
+      api.saveVideoProgress(id, add, duration, pos).then(load).catch(() => {})
+    },
+    [id, load],
+  )
+
+  if (err) return <div className="mobile"><BackButton to="/s/lessons" /><div className="error">{err}</div></div>
+  if (!l) return <div className="mobile muted center" style={{ paddingTop: 80 }}>불러오는 중…</div>
+  const v = l.video
+  const pct = videoPct(v?.watched_seconds ?? 0, v?.duration ?? 0)
+
+  return (
+    <div className="mobile">
+      <div className="row">
+        <BackButton to="/s/lessons" />
+        <div className="grow">
+          <div className="tiny muted">{lessonDateLabel(l.lesson_date)}</div>
+          <h1 style={{ fontSize: 18, fontWeight: 800 }}>{l.title}</h1>
+        </div>
+      </div>
+      <LessonStatus l={l} />
+
+      {l.video_url && (
+        <div className="card stack" style={{ padding: 12 }}>
+          <VideoPlayer url={l.video_url} startAt={v && !v.completed ? v.last_pos : 0} onProgress={onProgress} />
+          <div className="between small">
+            <span className="muted">시청 {pct}%{v?.completed ? ' · 완료' : ''}</span>
+            <span className="tiny muted">90% 이상 보면 완료</span>
+          </div>
+          <Bar value={pct} thin color={v?.completed ? 'var(--ok)' : undefined} />
+        </div>
+      )}
+
+      {l.body.trim() && (
+        <div className="card stack">
+          <b>수업 자료</b>
+          <Linkify text={l.body} />
+        </div>
+      )}
+
+      {l.qTotal > 0 && (
+        <div className="card stack">
+          <div className="between">
+            <b>스터디</b>
+            <span className="small muted">{l.qCleared}/{l.qTotal} 통과</span>
+          </div>
+          <Bar value={(l.qCleared / l.qTotal) * 100} thin />
+          <p className="small muted" style={{ lineHeight: 1.5 }}>틀린 문제는 다시 나와요. 문제마다 2번 연속으로 맞히면 통과예요.</p>
+          <button className="btn primary block" onClick={() => nav(`/s/lessons/${l.id}/study`)}>
+            {l.qCleared >= l.qTotal ? '스터디 다시 보기' : l.qCleared > 0 ? '스터디 이어서 하기' : '스터디 시작'}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

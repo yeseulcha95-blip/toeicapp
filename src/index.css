@@ -261,3 +261,15 @@ table.list.compact td, table.list.compact th { padding: 8px 10px; }
 .seat .tm { font-size: 12px; font-variant-numeric: tabular-nums; }
 .seat.on { color: var(--indigo); }
 .seat.me .lb { color: var(--orange); }
+
+/* ---------- 5단계: 수업 복습 ---------- */
+.video-box { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; overflow: hidden; }
+.video-box iframe, .video-box video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.lesson-body { white-space: pre-wrap; line-height: 1.7; font-size: 15px; word-break: break-word; }
+.streak { display: inline-flex; gap: 4px; }
+.streak span { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--indigo); }
+.streak span.on { background: var(--indigo); }
+.ok-card { border-color: var(--indigo); background: var(--indigo-soft); }
+.bad-card { border-color: var(--orange); background: var(--orange-soft); }
+.chip.red { background: #fdecea; border-color: transparent; color: #c62828; }
+.reminder { border-color: var(--orange); }

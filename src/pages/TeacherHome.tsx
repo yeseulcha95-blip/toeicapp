@@ -17,6 +17,7 @@ export function TeacherHeader() {
         </Link>
         <nav className="t-nav" aria-label="선생님 메뉴">
           <NavLink to="/t" end>내 반</NavLink>
+          <NavLink to="/t/lessons">수업 복습</NavLink>
           <NavLink to="/t/tests">테스트</NavLink>
           <NavLink to="/t/bank">문제 은행</NavLink>
         </nav>

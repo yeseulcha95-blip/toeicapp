@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useSession } from '../lib/session'
-import type { Attempt, Enrollment, Progress, Test, Word } from '../lib/types'
+import type { Attempt, Enrollment, LessonSummary, Progress, Test, Word } from '../lib/types'
+import { dueInfo, lessonDone } from '../lib/lesson'
 import { studentTestState } from './StudentTest'
 import { Bar, Icon } from '../components/ui'
 import { JoinForm } from './Join'
@@ -31,6 +32,7 @@ export default function StudentHome() {
   const [att, setAtt] = useState<string[] | null>(null)
   const [todaySec, setTodaySec] = useState(0)
   const [checking, setChecking] = useState(false)
+  const [lessons, setLessons] = useState<LessonSummary[]>([])
   const todayKst = kstDate()
 
   useEffect(() => {
@@ -51,6 +53,8 @@ export default function StudentHome() {
           if (!alive) return
           setAtt(at)
           setTodaySec(logs.reduce((s2, l) => s2 + l.seconds, 0))
+          const ls = await api.myLessons().catch(() => [])
+          if (alive) setLessons(ls)
         } else {
           setAtt([]) // 선생님 미리보기: 빈 출석 카드
         }
@@ -190,6 +194,34 @@ export default function StudentHome() {
             )}
             <Link to={`/s/day/${cont}/cards`} className="btn dark block">암기카드 이어서 하기</Link>
           </div>
+
+          {lessons.length > 0 && (() => {
+            const todo = lessons.filter((l) => !lessonDone(l))
+            const urgent = todo
+              .filter((l) => l.due && Date.parse(l.due) - Date.now() < 48 * 3600000)
+              .sort((a, b) => Date.parse(a.due!) - Date.parse(b.due!))
+            return (
+              <Link to="/s/lessons" className={`card stack ${urgent.length ? 'reminder' : ''}`} style={{ color: 'var(--ink)', gap: 8 }}>
+                <div className="between">
+                  <span className="small bold" style={{ color: 'var(--indigo)' }}>수업 복습</span>
+                  <span className="tiny muted">남은 복습 {todo.length}개 ›</span>
+                </div>
+                {urgent.length > 0 ? (
+                  urgent.slice(0, 2).map((l) => {
+                    const d = dueInfo(l.due, false)
+                    return (
+                      <div key={l.id} className="between" style={{ gap: 8 }}>
+                        <span className="bold" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.title}</span>
+                        <span className={`chip ${d.tone === 'red' ? 'red' : 'orange'}`}>{d.text.split(' · ')[0]}</span>
+                      </div>
+                    )
+                  })
+                ) : (
+                  <span className="small muted">{todo.length ? `최근 수업: ${todo[0].title}` : '모든 수업 복습을 끝냈어요 👏'}</span>
+                )}
+              </Link>
+            )
+          })()}
 
           {tests.length > 0 && (
             <div className="card stack" style={{ gap: 10 }}>

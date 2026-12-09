@@ -12,13 +12,13 @@ import { KIND_LABEL, formatSeconds, makeMeaningQuestion, shuffle } from '../lib/
 type Tab = 'questions' | 'assign' | 'results'
 
 /** datetime-local 입력값 <-> ISO */
-const toLocal = (iso: string | null) => {
+export const toLocal = (iso: string | null) => {
   if (!iso) return ''
   const d = new Date(iso)
   const p = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
 }
-const fromLocal = (v: string) => (v ? new Date(v).toISOString() : null)
+export const fromLocal = (v: string) => (v ? new Date(v).toISOString() : null)
 
 export default function TeacherTestEdit() {
   const { id = '' } = useParams()
@@ -376,7 +376,7 @@ function Results({ test, qs, attempts, enrolls, words }: { test: Test; qs: Quest
   )
 }
 
-function BankPicker({ bank, words, onClose, onPick }: { bank: Question[]; words: Map<number, Word>; onClose: () => void; onPick: (q: Question[]) => void }) {
+export function BankPicker({ bank, words, onClose, onPick }: { bank: Question[]; words: Map<number, Word>; onClose: () => void; onPick: (q: Question[]) => void }) {
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [kind, setKind] = useState<'vocab' | 'pos'>('vocab')
   const list = bank.filter((q) => q.kind === kind)

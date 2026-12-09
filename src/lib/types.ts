@@ -190,6 +190,73 @@ export interface StudentReport {
   progress: { known: number; unknown: number; starred: number; wrongNote: number; knownByDay: Record<number, number> }
 }
 
+// 5단계: 수업 복습
+export interface Lesson {
+  id: string
+  class_id: string
+  teacher_id: string
+  lesson_date: string
+  title: string
+  body: string
+  video_url: string
+  video_due: string | null
+  status: 'draft' | 'published'
+  created_at: string
+}
+
+export interface VideoProgress {
+  lesson_id: string
+  student_id: string
+  watched_seconds: number
+  duration: number
+  last_pos: number
+  completed: boolean
+  completed_at: string | null
+  updated_at: string
+}
+
+export interface StudyProgressRow {
+  lesson_id: string
+  student_id: string
+  question_id: string
+  streak: number
+  tries: number
+  wrong: number
+  cleared: boolean
+}
+
+export interface LessonExtension {
+  lesson_id: string
+  student_id: string
+  due: string
+}
+
+export interface LessonSummary extends Lesson {
+  due: string | null // 연장 반영한 내 마감
+  video: VideoProgress | null
+  qTotal: number
+  qCleared: number
+}
+
+export interface StudyItem {
+  question_id: string
+  pos: number
+  kind: QKind
+  prompt: string
+  choices: string[]
+  streak: number
+  tries: number
+  cleared: boolean
+}
+
+export interface StudyAnswer {
+  correct: boolean
+  answer: number
+  explanation: string
+  streak: number
+  cleared: boolean
+}
+
 export interface SignUpInput {
   username: string
   password: string
@@ -265,4 +332,20 @@ export interface Api {
 
   // 4단계: 선생님
   studentReport(studentId: string): Promise<StudentReport>
+
+  // 5단계: 수업 복습 (선생님)
+  listLessons(): Promise<Lesson[]>
+  getLesson(id: string): Promise<{ lesson: Lesson; questions: Question[]; extensions: LessonExtension[]; video: VideoProgress[]; study: StudyProgressRow[] }>
+  createLesson(l: Pick<Lesson, 'class_id' | 'title' | 'lesson_date'>): Promise<Lesson>
+  updateLesson(id: string, patch: Partial<Omit<Lesson, 'id' | 'teacher_id' | 'created_at'>>): Promise<void>
+  setLessonQuestions(id: string, questionIds: string[]): Promise<void>
+  deleteLesson(id: string): Promise<void>
+  setExtension(lessonId: string, studentId: string, due: string | null): Promise<void>
+
+  // 5단계: 학생
+  myLessons(): Promise<LessonSummary[]>
+  saveVideoProgress(lessonId: string, addSeconds: number, duration: number, pos: number): Promise<void>
+  lessonStudy(lessonId: string): Promise<StudyItem[]>
+  lessonAnswer(lessonId: string, questionId: string, choice: number): Promise<StudyAnswer>
+  lessonStudyReset(lessonId: string): Promise<void>
 }
