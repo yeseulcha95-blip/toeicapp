@@ -1,5 +1,6 @@
 -- =====================================================================
--- 차력토익 4단계 추가: 우리 반 공부방 (자리 모양 '같이 공부 중')
+-- 차력토익 4단계 추가: 온라인 독서실 (자리 모양 '같이 공부 중')
+-- 같은 선생님의 모든 반 재원생이 한 독서실에 함께 보여요.
 -- migration-4.sql 다음에 실행하세요. 여러 번 실행해도 안전합니다.
 -- 자리 아래에는 학생이 정한 별명이 보여요. 별명이 없으면 이름 가운데를 가려서(박*민) 보여요.
 -- =====================================================================
@@ -21,15 +22,19 @@ language sql immutable as $$
   end
 $$;
 
--- 내가 재원 중인 반의 재원생 모두: 자리 번호, 가린 이름, 공부 중인지, 이번 공부 시작 시각, 오늘 기록한 공부 시간
+-- 같은 선생님 반(모든 반)의 재원생 모두: 자리 번호, 가린 이름, 공부 중인지, 이번 공부 시작 시각, 오늘 기록한 공부 시간
 create or replace function public.class_room()
 returns table (seat int, label text, studying boolean, started_at timestamptz, today_seconds int, me boolean)
 language sql stable security definer set search_path = public as $$
-  with mates as (
-    select b.student_id, min(b.joined_at) as joined_at
-      from enrollments a
-      join enrollments b on b.class_id = a.class_id and b.status = 'active'
+  with teachers as (
+    select distinct c.teacher_id
+      from enrollments a join classes c on c.id = a.class_id
      where a.student_id = auth.uid() and a.status = 'active'
+  ), mates as (
+    select b.student_id, min(b.joined_at) as joined_at
+      from enrollments b
+      join classes c on c.id = b.class_id
+     where b.status = 'active' and c.teacher_id in (select teacher_id from teachers)
      group by b.student_id
   )
   select (row_number() over (order by m.joined_at, m.student_id))::int as seat,
@@ -56,7 +61,9 @@ language sql stable security definer set search_path = public as $$
     join profiles pr on pr.id = p.student_id
    where p.last_seen > now() - interval '90 seconds'
      and (p.student_id = auth.uid() or exists (
-       select 1 from enrollments a join enrollments b on a.class_id = b.class_id
+       select 1 from enrollments a join classes ca on ca.id = a.class_id
+         join classes cb on cb.teacher_id = ca.teacher_id
+         join enrollments b on b.class_id = cb.id
         where a.student_id = auth.uid() and a.status = 'active'
           and b.student_id = p.student_id and b.status = 'active'))
 $$;

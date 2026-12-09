@@ -205,7 +205,7 @@ function hms(sec: number) {
   return `${Math.floor(s / 3600)}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`
 }
 
-/** 우리 반 공부방: 재원생마다 자리 하나. 공부 중이면 색이 켜지고 시간이 흘러가요. */
+/** 온라인 독서실: 선생님의 모든 반 재원생마다 자리 하나. 공부 중이면 색이 켜지고 시간이 1초씩 늘어나요. */
 function StudyRoom({ seats, now, mySec }: { seats: ClassSeat[]; now: number; mySec: number | null }) {
   const view = seats.map((s) => {
     const live = s.me ? mySec !== null : s.studying
@@ -213,14 +213,16 @@ function StudyRoom({ seats, now, mySec }: { seats: ClassSeat[]; now: number; myS
     return { ...s, live, total: s.today_seconds + (live ? cur : 0) }
   })
   const n = view.filter((s) => s.live).length
+  // 공부 중인 자리를 앞에, 그다음 자리 번호 순서
+  view.sort((a, b) => Number(b.live) - Number(a.live) || a.seat - b.seat)
   return (
     <div className="card stack">
       <div className="between">
-        <b>우리 반 공부방</b>
+        <b>온라인 독서실</b>
         <span className="small muted">공부 중 <b style={{ color: 'var(--orange)' }}>{n}명</b></span>
       </div>
       {view.length === 0 ? (
-        <div className="small muted">반에 가입하면 같은 반 친구들 자리가 여기에 보여요.</div>
+        <div className="small muted">반에 가입하면 함께 공부하는 친구들 자리가 여기에 보여요.</div>
       ) : (
         <div className="room">
           {view.map((s) => (
@@ -233,7 +235,7 @@ function StudyRoom({ seats, now, mySec }: { seats: ClassSeat[]; now: number; myS
         </div>
       )}
       <div className="tiny muted" style={{ lineHeight: 1.5 }}>
-        색이 켜진 자리는 지금 타이머를 켠 친구예요. 시간은 오늘 공부한 시간이고, 친구는 마이페이지에서 정한 별명으로 보이고, 별명이 없으면 이름 가운데를 가려서 보여요. 
+        선생님 반 전체 친구들이 한 독서실에 모여 있어요. 색이 켜진 자리는 지금 공부 중인 친구이고, 시간은 오늘 공부한 시간이 실시간으로 올라가요. 친구는 마이페이지에서 정한 별명으로 보이고, 별명이 없으면 이름 가운데를 가려서 보여요. 
       </div>
     </div>
   )

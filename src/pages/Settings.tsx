@@ -52,7 +52,7 @@ export default function Settings() {
       {user.role === 'student' && (
         <div className="card stack">
           <div className="bold">공부방 별명</div>
-          <p className="small muted" style={{ lineHeight: 1.5 }}>공부 타이머의 ‘우리 반 공부방’에서 내 자리 아래에 친구들에게 보이는 이름이에요. 비워 두면 이름 가운데를 가려서 보여요.</p>
+          <p className="small muted" style={{ lineHeight: 1.5 }}>공부 타이머의 ‘온라인 독서실’에서 내 자리 아래에 친구들에게 보이는 이름이에요. 비워 두면 이름 가운데를 가려서 보여요.</p>
           <form className="row" onSubmit={(e) => { e.preventDefault(); saveNick() }}>
             <input className="input grow" value={nick} maxLength={10} placeholder="예: 토익900" onChange={(e) => setNick(e.target.value)} aria-label="공부방 별명" />
             <button className="btn primary" disabled={nick.trim() === (user.nickname ?? '')}>저장</button>

@@ -596,10 +596,12 @@ export function createDemoApi(): Api {
     },
 
     async classRoom() {
+      // 같은 선생님의 모든 반 재원생이 한 독서실에
       const id = me().id
-      const myClasses = new Set(db.enrollments.filter((e) => e.student_id === id && e.status === 'active').map((e) => e.class_id))
+      const teacherOf = (cid: string) => db.classes.find((c) => c.id === cid)?.teacher_id
+      const myTeachers = new Set(db.enrollments.filter((e) => e.student_id === id && e.status === 'active').map((e) => teacherOf(e.class_id)))
       const mates = db.enrollments
-        .filter((e) => myClasses.has(e.class_id) && e.status === 'active')
+        .filter((e) => myTeachers.has(teacherOf(e.class_id)) && e.status === 'active')
         .sort((a, b) => (a.joined_at ?? '').localeCompare(b.joined_at ?? '') || a.student_id.localeCompare(b.student_id))
         .map((e) => e.student_id)
         .filter((v, i, arr) => arr.indexOf(v) === i)
