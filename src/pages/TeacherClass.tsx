@@ -20,7 +20,7 @@ export default function TeacherClass() {
   const [q, setQ] = useState('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [err, setErr] = useState('')
-  const [modal, setModal] = useState<null | 'add' | 'edit' | 'delete' | { withdraw: Enrollment[] }>(null)
+  const [modal, setModal] = useState<null | 'add' | 'edit' | 'delete' | 'code' | { withdraw: Enrollment[] }>(null)
   const [loaded, setLoaded] = useState(false)
 
   const load = useCallback(async () => {
@@ -127,10 +127,7 @@ export default function TeacherClass() {
           </div>
           <button
             className="btn sm ghost"
-            onClick={() => {
-              if (confirm('초대 코드를 새로 만들까요? 예전 코드와 링크로는 더 이상 가입 요청을 할 수 없어요.'))
-                run(() => api.resetInviteCode(cls.id), '새 초대 코드를 만들었어요')
-            }}
+            onClick={() => setModal('code')}
           >
             코드 새로 만들기
           </button>
@@ -312,6 +309,14 @@ export default function TeacherClass() {
               load()
             }}
           />
+        </Modal>
+      )}
+
+      {modal === 'code' && (
+        <Modal title="초대 코드 새로 만들기" onClose={() => setModal(null)}>
+          <p style={{ lineHeight: 1.6 }}>새 코드를 만들면 예전 코드와 링크로는 더 이상 가입 요청을 할 수 없어요. 이미 반에 있는 학생은 그대로예요.</p>
+          <button className="btn primary block" onClick={() => { setModal(null); run(() => api.resetInviteCode(cls.id), '새 초대 코드를 만들었어요') }}>새로 만들기</button>
+          <button className="btn block" onClick={() => setModal(null)}>취소</button>
         </Modal>
       )}
 
