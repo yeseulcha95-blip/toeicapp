@@ -366,7 +366,7 @@ revoke execute on function public.new_invite_code() from public, anon, authentic
 -- =====================================================================
 grant usage on schema public to anon, authenticated;
 grant select on public.profiles, public.classes, public.enrollments, public.class_preadds,
-  public.words, public.card_progress to authenticated;
+  public.words, public.card_progress to anon, authenticated;
 grant update (name, phone, accent) on public.profiles to authenticated;
 grant update (name, schedule) on public.classes to authenticated;
 grant delete on public.classes, public.class_preadds to authenticated;
@@ -377,4 +377,5 @@ grant execute on function
   public.create_class(text, text), public.reset_invite_code(uuid), public.request_join(text),
   public.decide_request(uuid, boolean), public.add_student_direct(uuid, text, text),
   public.withdraw_student(uuid), public.reenroll_student(uuid, uuid)
-to authenticated;
+to anon, authenticated;
+notify pgrst, 'reload schema';
