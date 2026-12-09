@@ -8,6 +8,8 @@ import Join from './pages/Join'
 import StudentHome from './pages/StudentHome'
 import DayPage from './pages/DayPage'
 import Flashcards from './pages/Flashcards'
+import Recall from './pages/Recall'
+import TestPage from './pages/TestPage'
 import Settings from './pages/Settings'
 import TeacherHome from './pages/TeacherHome'
 import TeacherClass from './pages/TeacherClass'
@@ -41,6 +43,9 @@ export default function App() {
           <Route path="/s" element={<RequireLogin><StudentHome /></RequireLogin>} />
           <Route path="/s/day/:day" element={<RequireLogin><DayPage /></RequireLogin>} />
           <Route path="/s/day/:day/cards" element={<RequireLogin><Flashcards /></RequireLogin>} />
+          <Route path="/s/day/:day/recall" element={<RequireLogin><Recall /></RequireLogin>} />
+          <Route path="/s/day/:day/test" element={<RequireLogin><TestPage /></RequireLogin>} />
+          <Route path="/s/wrong" element={<Navigate to="/s/day/wrong" replace />} />
           <Route path="/settings" element={<RequireLogin><Settings /></RequireLogin>} />
           <Route path="/t" element={<RequireLogin role="teacher"><TeacherHome /></RequireLogin>} />
           <Route path="/t/class/:id" element={<RequireLogin role="teacher"><TeacherClass /></RequireLogin>} />

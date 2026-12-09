@@ -61,6 +61,7 @@ export default function StudentHome() {
   const pending = enrolls?.filter((e) => e.status === 'pending') ?? []
   const canStudy = isTeacher || active.length > 0
   const totalKnown = days.reduce((s, [, d]) => s + d.known, 0)
+  const wrongNote = progress.filter((p) => p.in_wrong_note).length
   const cont = lastDay() ?? 1
   const contStat = days.find(([d]) => d === cont)?.[1]
   const today = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' })
@@ -131,6 +132,17 @@ export default function StudentHome() {
             )}
             <Link to={`/s/day/${cont}/cards`} className="btn dark block">암기카드 이어서 하기</Link>
           </div>
+
+          <Link to="/s/day/wrong" className="card tight between" style={{ color: 'var(--ink)' }}>
+            <span>
+              <span className="bold" style={{ display: 'block' }}>오답노트</span>
+              <span className="tiny muted">테스트에서 틀린 단어를 모아 다시 학습해요</span>
+            </span>
+            <span className="row">
+              <span className={`chip ${wrongNote ? 'orange' : ''}`}>{wrongNote}개</span>
+              {Icon.next()}
+            </span>
+          </Link>
 
           <div className="between">
             <h2 style={{ fontSize: 17, fontWeight: 800 }}>단어장</h2>

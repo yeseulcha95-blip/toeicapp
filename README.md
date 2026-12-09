@@ -1,9 +1,16 @@
-# 차력토익 (1단계 프로토타입)
+# 차력토익 (프로토타입)
 
 토익 단어를 카드로 익히는 모바일 웹앱입니다. 1단계에서는 아래 두 가지를 만들었습니다.
 
 - **선생님**: 반 만들기, 초대 코드·링크로 학생 받기(승인/거절), 이름·휴대폰으로 직접 추가, 퇴원·재등록, "이전 수강생" 표시
 - **학생**: 아이디로 가입, 초대 코드로 반 가입 요청, Day 1~20 단어장, 암기카드(뜻·품사·예문·US/UK/AU 발음, 알아요/몰라요, 별표, 자동 넘김)
+
+2단계에서 추가한 것:
+
+- **리콜학습**: 뜻 고르기 / 듣고 고르기(LC 대비), 틀린 단어는 정답을 2초 보여 준 뒤 뒤에서 다시 출제
+- **Day 테스트**: 뜻 고르기 20문항, 문항당 10초, 이전 문항으로 못 돌아감, 점수와 오답 목록
+- **오답노트**: 테스트에서 틀린 단어 자동 저장, 다음 테스트에서 맞히면 자동으로 빠짐
+- **선생님 화면**: 학생별 외운 단어, 최근 테스트 점수, 리콜·테스트 횟수, 오답노트 수, 마지막 학습일(3일 넘게 안 하면 "미학습")
 
 ## 지금 바로 써 보기 (체험 모드)
 
@@ -18,10 +25,11 @@ npm run dev      # http://localhost:5173
 
 1. [supabase.com](https://supabase.com) 에서 무료 계정을 만들고 **New project** 를 만듭니다. (Region: Northeast Asia (Seoul))
 2. 왼쪽 메뉴 **SQL Editor** 에서 [`supabase/schema.sql`](supabase/schema.sql) 전체를 붙여 넣고 **Run**.
-3. 같은 곳에서 `seed.sql`(단어장 1,612개, 저장소가 아니라 프로젝트 파일로 따로 전달)을 붙여 넣고 **Run**.
-4. **Authentication → Sign In / Providers → Email** 에서 **Confirm email** 을 끕니다. (학생은 이메일 대신 아이디로 가입하기 때문)
-5. **Project Settings → API Keys** 에서 **Project URL** 과 **Publishable key** 를 복사해 `.env` 파일(`.env.example` 참고)에 넣습니다. 이 두 값은 앱에 공개되어도 괜찮은 값입니다. **secret key 는 절대 넣지 마세요.**
-6. 앱에서 선생님 본인 계정으로 회원가입한 뒤, SQL Editor 에서 아래 한 줄로 선생님 권한을 줍니다.
+3. 이어서 [`supabase/migration-2.sql`](supabase/migration-2.sql) 도 붙여 넣고 **Run** (2단계 기능).
+4. 같은 곳에서 `seed.sql`(단어장 1,612개, 저장소가 아니라 프로젝트 파일로 따로 전달)을 붙여 넣고 **Run**.
+5. **Authentication → Sign In / Providers → Email** 에서 **Confirm email** 을 끕니다. (학생은 이메일 대신 아이디로 가입하기 때문)
+6. **Project Settings → API Keys** 에서 **Project URL** 과 **Publishable key** 를 복사해 `.env` 파일(`.env.example` 참고)에 넣습니다. 이 두 값은 앱에 공개되어도 괜찮은 값입니다. **secret key 는 절대 넣지 마세요.**
+7. 앱에서 선생님 본인 계정으로 회원가입한 뒤, SQL Editor 에서 아래 한 줄로 선생님 권한을 줍니다.
 
    ```sql
    update public.profiles set role = 'teacher' where username = '내아이디';

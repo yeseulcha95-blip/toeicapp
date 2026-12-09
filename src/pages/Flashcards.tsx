@@ -6,6 +6,7 @@ import type { Progress, Word } from '../lib/types'
 import { AccentButtons, BackButton, Bar, Icon, useToast } from '../components/ui'
 import { speak, speakableWord, stopSpeaking } from '../lib/speech'
 import { errMsg, posLabel } from '../lib/util'
+import { buildDeck, dayHome, dayTitle, parseDayKey } from '../lib/study'
 
 type Mark = 'known' | 'unknown'
 
@@ -22,7 +23,7 @@ function highlight(sentence: string, word: string): ReactNode[] {
 }
 
 export default function Flashcards() {
-  const day = Number(useParams().day)
+  const day = parseDayKey(useParams().day)
   const [params] = useSearchParams()
   const mode = params.get('mode') ?? 'all'
   const nav = useNavigate()
@@ -46,11 +47,8 @@ export default function Flashcards() {
     Promise.all([api.listWords(), api.myProgress()])
       .then(([w, p]) => {
         const pm = new Map(p.map((x) => [x.word_id, x]))
-        let list = w.filter((x) => x.day === day)
-        if (mode === 'unknown') list = list.filter((x) => pm.get(x.id)?.status === 'unknown')
-        if (mode === 'starred') list = list.filter((x) => pm.get(x.id)?.starred)
         setProg(pm)
-        setDeck(list)
+        setDeck(buildDeck(w, pm, day, mode))
       })
       .catch((e) => setErr(errMsg(e)))
     return () => stopSpeaking()
@@ -74,7 +72,7 @@ export default function Flashcards() {
     (m: Mark) => {
       if (!card) return
       setResults((r) => new Map(r).set(card.id, m))
-      setProg((p) => new Map(p).set(card.id, { word_id: card.id, starred: p.get(card.id)?.starred ?? false, status: m }))
+      setProg((p) => new Map(p).set(card.id, { word_id: card.id, starred: p.get(card.id)?.starred ?? false, in_wrong_note: p.get(card.id)?.in_wrong_note ?? false, status: m }))
       if (canSave) api.saveProgress(card.id, { status: m }).catch((e) => toast.show(`저장 실패: ${errMsg(e)}`))
       go(idx + 1)
     },
@@ -84,7 +82,7 @@ export default function Flashcards() {
   const toggleStar = () => {
     if (!card) return
     const starred = !prog.get(card.id)?.starred
-    setProg((p) => new Map(p).set(card.id, { word_id: card.id, status: p.get(card.id)?.status ?? null, starred }))
+    setProg((p) => new Map(p).set(card.id, { word_id: card.id, status: p.get(card.id)?.status ?? null, in_wrong_note: p.get(card.id)?.in_wrong_note ?? false, starred }))
     if (canSave) api.saveProgress(card.id, { starred }).catch((e) => toast.show(`저장 실패: ${errMsg(e)}`))
     toast.show(starred ? '별표 단어에 넣었어요' : '별표를 뺐어요')
   }
@@ -132,7 +130,7 @@ export default function Flashcards() {
   if (deck.length === 0)
     return (
       <div className="mobile">
-        <div className="topbar"><BackButton to={`/s/day/${day}`} /><div className="title">Day {day} · 암기카드</div></div>
+        <div className="topbar"><BackButton to={dayHome(day)} /><div className="title">{dayTitle(day)} · 암기카드</div></div>
         <div className="notice">학습할 카드가 없어요.</div>
       </div>
     )
@@ -141,7 +139,7 @@ export default function Flashcards() {
     const unknownWords = deck.filter((w) => results.get(w.id) === 'unknown')
     return (
       <div className="mobile">
-        <div className="topbar"><BackButton to={`/s/day/${day}`} /><div className="title">Day {day} · 암기 결과</div></div>
+        <div className="topbar"><BackButton to={dayHome(day)} /><div className="title">{dayTitle(day)} · 암기 결과</div></div>
         <div className="big-stats">
           <div className="card"><div className="small muted">알아요</div><div className="num" style={{ color: 'var(--indigo)' }}>{summary.known}</div></div>
           <div className="card"><div className="small muted">몰라요</div><div className="num" style={{ color: 'var(--orange)' }}>{summary.unknown}</div></div>
@@ -158,8 +156,9 @@ export default function Flashcards() {
         >
           몰라요 카드만 다시 보기 ({unknownWords.length})
         </button>
+        <button className="btn primary block" onClick={() => nav(`/s/day/${day}/recall`)}>리콜학습으로 가기</button>
         <button className="btn block" onClick={() => { setResults(new Map()); go(0) }}>처음부터 다시</button>
-        <button className="btn ghost block" onClick={() => nav(`/s/day/${day}`)}>Day {day} 단어 목록으로</button>
+        <button className="btn ghost block" onClick={() => nav(dayHome(day))}>{dayTitle(day)} 단어 목록으로</button>
       </div>
     )
   }
@@ -170,8 +169,8 @@ export default function Flashcards() {
   return (
     <div className="mobile" style={{ minHeight: '100dvh' }}>
       <div className="topbar">
-        <BackButton to={`/s/day/${day}`} />
-        <div className="title">Day {day} · 암기카드</div>
+        <BackButton to={dayHome(day)} />
+        <div className="title">{dayTitle(day)} · 암기카드</div>
         <span className="small muted">자동 넘김</span>
         <button className={`toggle ${auto ? 'on' : ''}`} role="switch" aria-checked={auto} aria-label="자동 넘김" onClick={() => setAuto((a) => !a)} />
       </div>

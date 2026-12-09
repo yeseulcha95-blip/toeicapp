@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, ClassRow, Enrollment, Preadd, Profile, Progress, Word } from './types'
+import type { Api, ClassRow, Enrollment, Preadd, Profile, Progress, StudentStats, StudySession, Word } from './types'
 import { usernameToEmail } from './util'
 
 function friendly(message: string): string {
@@ -146,18 +146,32 @@ export function createSupabaseApi(url: string, key: string): Api {
       check(await sb.rpc('reenroll_student', { p_class: classId, p_student: studentId }))
     },
 
-    async knownCounts(studentIds) {
-      if (studentIds.length === 0) return {}
-      const rows = await fetchAll<{ student_id: string }>((from, to) =>
-        sb
-          .from('card_progress')
-          .select('student_id')
-          .in('student_id', studentIds)
-          .eq('status', 'known')
-          .range(from, to),
+    async studentStats(studentIds) {
+      const out: Record<string, StudentStats> = {}
+      if (studentIds.length === 0) return out
+      for (const id of studentIds) out[id] = { known: 0, wrongNote: 0, lastTest: null, testCount: 0, recallCount: 0, lastStudyAt: null }
+      const prog = await fetchAll<{ student_id: string; status: string | null; in_wrong_note: boolean; updated_at: string }>((from, to) =>
+        sb.from('card_progress').select('student_id, status, in_wrong_note, updated_at').in('student_id', studentIds).range(from, to),
       )
-      const out: Record<string, number> = {}
-      for (const r of rows) out[r.student_id] = (out[r.student_id] ?? 0) + 1
+      for (const r of prog) {
+        const o = out[r.student_id]
+        if (!o) continue
+        if (r.status === 'known') o.known++
+        if (r.in_wrong_note) o.wrongNote++
+        if (!o.lastStudyAt || r.updated_at > o.lastStudyAt) o.lastStudyAt = r.updated_at
+      }
+      const sessions = await fetchAll<StudySession & { student_id: string; created_at: string }>((from, to) =>
+        sb.from('study_sessions').select('*').in('student_id', studentIds).order('created_at', { ascending: false }).range(from, to),
+      )
+      for (const r of sessions) {
+        const o = out[r.student_id]
+        if (!o) continue
+        if (r.mode === 'test') {
+          o.testCount++
+          if (!o.lastTest) o.lastTest = r
+        } else o.recallCount++
+        if (!o.lastStudyAt || r.created_at > o.lastStudyAt) o.lastStudyAt = r.created_at
+      }
       return out
     },
 
@@ -188,7 +202,7 @@ export function createSupabaseApi(url: string, key: string): Api {
     async myProgress() {
       const id = await uid()
       return fetchAll<Progress>((from, to) =>
-        sb.from('card_progress').select('word_id, status, starred').eq('student_id', id).range(from, to),
+        sb.from('card_progress').select('word_id, status, starred, in_wrong_note').eq('student_id', id).range(from, to),
       )
     },
 
@@ -199,6 +213,25 @@ export function createSupabaseApi(url: string, key: string): Api {
           .from('card_progress')
           .upsert({ student_id: id, word_id: wordId, ...patch, updated_at: new Date().toISOString() }),
       )
+    },
+
+    async saveProgressMany(rows) {
+      if (rows.length === 0) return
+      const id = await uid()
+      const now = new Date().toISOString()
+      check(await sb.from('card_progress').upsert(rows.map((r) => ({ ...r, student_id: id, updated_at: now }))))
+    },
+
+    async saveSession(s) {
+      const id = await uid()
+      check(await sb.from('study_sessions').insert({ ...s, student_id: id }))
+    },
+
+    async mySessions() {
+      const id = await uid()
+      return check(
+        await sb.from('study_sessions').select('*').eq('student_id', id).order('created_at', { ascending: false }).limit(200),
+      ) as StudySession[]
     },
   }
   return api

@@ -176,3 +176,7 @@ table.list tr:last-child td { border-bottom: none; }
   .wide { padding: 16px 14px 40px; }
   .t-header .inner { padding: 10px 14px; }
 }
+
+/* ---------- 4지선다 ---------- */
+.choice[data-state='right'] { border-color: var(--indigo); background: var(--indigo-soft); color: var(--navy); font-weight: 700 !important; }
+.choice[data-state='wrong'] { border-color: var(--orange); background: var(--orange-soft); color: var(--orange); }

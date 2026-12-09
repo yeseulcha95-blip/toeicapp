@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
-import type { ClassRow, Enrollment, Preadd } from '../lib/types'
+import type { ClassRow, Enrollment, Preadd, StudentStats } from '../lib/types'
 import { Icon, Modal, useToast } from '../components/ui'
 import { ClassForm, TeacherHeader } from './TeacherHome'
 import { copyText, digits, errMsg, formatPhone, inviteLink, shortDate } from '../lib/util'
@@ -15,7 +15,7 @@ export default function TeacherClass() {
   const [cls, setCls] = useState<ClassRow | null>(null)
   const [all, setAll] = useState<Enrollment[]>([])
   const [preadds, setPreadds] = useState<Preadd[]>([])
-  const [known, setKnown] = useState<Record<string, number>>({})
+  const [stats, setStats] = useState<Record<string, StudentStats>>({})
   const [tab, setTab] = useState<Tab>('active')
   const [q, setQ] = useState('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -31,7 +31,7 @@ export default function TeacherClass() {
       setAll(enrolls)
       setPreadds(pre)
       const activeIds = enrolls.filter((e) => e.class_id === id && e.status === 'active').map((e) => e.student_id)
-      setKnown(await api.knownCounts(activeIds))
+      setStats(await api.studentStats(activeIds))
     } catch (e) {
       setErr(errMsg(e))
     } finally {
@@ -169,7 +169,7 @@ export default function TeacherClass() {
                         onChange={(e) => setSelected(e.target.checked ? new Set(active.map((x) => x.id)) : new Set())}
                       />
                     </th>
-                    <th>이름</th><th>아이디</th><th>휴대폰</th><th>등록일</th><th>외운 단어</th><th />
+                    <th>이름</th><th>아이디</th><th>휴대폰</th><th>등록일</th><th>외운 단어</th><th>최근 테스트</th><th>리콜·테스트</th><th>오답노트</th><th>마지막 학습</th><th />
                   </tr>
                 </thead>
                 <tbody>
@@ -192,7 +192,28 @@ export default function TeacherClass() {
                       <td className="muted">{e.student?.username}</td>
                       <td className="muted">{formatPhone(e.student?.phone ?? '')}</td>
                       <td>{shortDate(e.joined_at)}</td>
-                      <td>{known[e.student_id] ?? 0}개</td>
+                      {(() => {
+                        const st = stats[e.student_id]
+                        const idle = !st?.lastStudyAt || Date.now() - new Date(st.lastStudyAt).getTime() > 3 * 86400000
+                        const t = st?.lastTest
+                        return (
+                          <>
+                            <td>{st?.known ?? 0}개</td>
+                            <td>
+                              {t ? (
+                                <span style={{ color: t.score / t.total >= 0.8 ? 'var(--indigo)' : 'var(--orange)', fontWeight: 700 }}>
+                                  {t.day ? `Day ${t.day}` : '오답'} {t.score}/{t.total}
+                                </span>
+                              ) : (
+                                <span className="muted">-</span>
+                              )}
+                            </td>
+                            <td className="muted">{st ? `${st.recallCount}회 · ${st.testCount}회` : '-'}</td>
+                            <td>{st?.wrongNote ?? 0}개</td>
+                            <td>{idle ? <span className="chip orange">미학습{st?.lastStudyAt ? ` · ${shortDate(st.lastStudyAt)}` : ''}</span> : shortDate(st?.lastStudyAt)}</td>
+                          </>
+                        )
+                      })()}
                       <td><button className="btn sm danger" onClick={() => setModal({ withdraw: [e] })}>퇴원</button></td>
                     </tr>
                   ))}

@@ -58,6 +58,29 @@ export interface Progress {
   word_id: number
   status: 'known' | 'unknown' | null
   starred: boolean
+  in_wrong_note: boolean
+}
+
+export interface StudySession {
+  id?: string
+  student_id?: string
+  day: number
+  mode: 'recall' | 'test'
+  score: number
+  total: number
+  wrong_word_ids: number[]
+  wrong_count: number
+  seconds: number
+  created_at?: string
+}
+
+export interface StudentStats {
+  known: number
+  wrongNote: number
+  lastTest: StudySession | null
+  testCount: number
+  recallCount: number
+  lastStudyAt: string | null
 }
 
 export interface SignUpInput {
@@ -88,7 +111,7 @@ export interface Api {
   decideRequest(enrollmentId: string, approve: boolean): Promise<void>
   withdraw(enrollmentId: string): Promise<void>
   reenroll(classId: string, studentId: string): Promise<void>
-  knownCounts(studentIds: string[]): Promise<Record<string, number>>
+  studentStats(studentIds: string[]): Promise<Record<string, StudentStats>>
 
   // 학생
   myEnrollments(): Promise<Enrollment[]>
@@ -96,4 +119,7 @@ export interface Api {
   listWords(): Promise<Word[]>
   myProgress(): Promise<Progress[]>
   saveProgress(wordId: number, patch: Partial<Omit<Progress, 'word_id'>>): Promise<void>
+  saveProgressMany(rows: (Partial<Progress> & { word_id: number })[]): Promise<void>
+  saveSession(s: StudySession): Promise<void>
+  mySessions(): Promise<StudySession[]>
 }
