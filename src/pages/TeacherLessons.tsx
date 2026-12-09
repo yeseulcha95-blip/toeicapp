@@ -218,7 +218,7 @@ export function TeacherLessonEdit() {
               {lesson.video_url.trim() && (yt || isVideoFile(lesson.video_url)) && <VideoPlayer url={lesson.video_url} startAt={0} onProgress={() => {}} />}
               <div className="field"><label htmlFor="eu">영상 시청 마감 (비우면 마감 없음)</label>
                 <input id="eu" type="datetime-local" className="input" value={toLocal(lesson.video_due)} onChange={(e) => set('video_due', fromLocal(e.target.value))} />
-                <span className="tiny muted">마감 이틀 전부터 학생 홈에 알림이 떠요. 학생별 연장은 ‘학생 현황’에서 할 수 있어요.</span>
+                <span className="tiny muted">마감 사흘 전부터 학생 홈에 알림이 떠요. 학생별 연장은 ‘학생 현황’에서 할 수 있어요.</span>
               </div>
             </section>
             <section className="card stack">

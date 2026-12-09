@@ -198,7 +198,7 @@ export default function StudentHome() {
           {lessons.length > 0 && (() => {
             const todo = lessons.filter((l) => !lessonDone(l))
             const urgent = todo
-              .filter((l) => l.due && Date.parse(l.due) - Date.now() < 48 * 3600000)
+              .filter((l) => l.due && Date.parse(l.due) - Date.now() < 72 * 3600000)
               .sort((a, b) => Date.parse(a.due!) - Date.parse(b.due!))
             return (
               <Link to="/s/lessons" className={`card stack ${urgent.length ? 'reminder' : ''}`} style={{ color: 'var(--ink)', gap: 8 }}>

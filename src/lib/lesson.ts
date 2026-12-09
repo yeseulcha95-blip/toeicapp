@@ -1,4 +1,5 @@
 import type { LessonSummary } from './types'
+import { kstDate } from './util'
 
 /** 마감 표시: 남은 시간에 따라 색과 문구 */
 export function dueInfo(due: string | null, done: boolean): { text: string; tone: '' | 'orange' | 'green' | 'red' } {
@@ -7,8 +8,11 @@ export function dueInfo(due: string | null, done: boolean): { text: string; tone
   const ms = Date.parse(due) - Date.now()
   const d = new Date(due).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' })
   if (ms < 0) return { text: `마감 지남 · ${d}`, tone: 'red' }
-  const h = ms / 3600000
-  if (h < 48) return { text: h < 24 ? `오늘 마감 · ${Math.max(1, Math.round(h))}시간 남음` : `내일 마감 · ${d}`, tone: 'orange' }
+  // 한국 날짜 기준으로 오늘/내일/모레
+  const days = Math.round((Date.parse(kstDate(due)) - Date.parse(kstDate())) / 86400000)
+  if (days <= 0) return { text: `오늘 마감 · ${Math.max(1, Math.round(ms / 3600000))}시간 남음`, tone: 'orange' }
+  if (days === 1) return { text: `내일 마감 · ${d}`, tone: 'orange' }
+  if (days === 2) return { text: `모레 마감 · ${d}`, tone: 'orange' }
   return { text: `마감 ${d}`, tone: '' }
 }
 
