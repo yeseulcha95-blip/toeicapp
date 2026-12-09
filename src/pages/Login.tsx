@@ -39,12 +39,9 @@ export default function Login() {
         <img src="./favicon.svg" alt="" />
         차력토익
       </div>
-      <h1 style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.4, wordBreak: 'keep-all' }}>
-        시작부터 마무리까지
-        <br />
-        멱살잡고 끌고 가는
-        <br />
-        차예슬T의 토익차력쇼
+      <h1 style={{ fontWeight: 800, lineHeight: 1.35, wordBreak: 'keep-all' }}>
+        <span style={{ display: 'block', whiteSpace: 'nowrap', fontSize: 'clamp(13px, 4.6vw, 22px)' }}>시작부터 마무리까지 멱살잡고 끌고 가는</span>
+        <span style={{ display: 'block', fontSize: 'clamp(22px, 7.4vw, 30px)' }}>차예슬T의 토익차력쇼</span>
       </h1>
       <form className="stack" onSubmit={submit}>
         <div className="field">
