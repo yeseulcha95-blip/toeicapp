@@ -84,7 +84,17 @@ export interface StudentStats {
   lastStudyAt: string | null
 }
 
-export type QKind = 'meaning' | 'vocab' | 'pos'
+export type QKind = 'meaning' | 'vocab' | 'pos' | 'lc1' | 'lc2' | 'lc3' | 'lc4'
+
+/** LC 문제의 음원·사진 (Part 1~4) */
+export interface LcMedia {
+  set_id?: string | null
+  set_pos?: number | null
+  audio_url?: string | null
+  image_url?: string | null
+  /** 음원이 없을 때 브라우저 음성으로 읽을 글 */
+  tts?: string | null
+}
 
 export interface Question {
   id: string
@@ -100,6 +110,13 @@ export interface Question {
   difficulty: number | null
   source: string
   created_at: string
+  // LC (Part 1~4)
+  set_id?: string | null
+  set_pos?: number | null
+  audio_url?: string | null
+  image_url?: string | null
+  script?: string
+  script_ko?: string
 }
 
 export type NewQuestion = Omit<Question, 'id' | 'owner_id' | 'created_at'>
@@ -131,7 +148,7 @@ export interface Attempt {
   student?: Profile
 }
 
-export interface StudentQuestion {
+export interface StudentQuestion extends LcMedia {
   question_id: string
   pos: number
   kind: QKind
@@ -143,6 +160,8 @@ export interface ReviewItem extends StudentQuestion {
   answer: number
   explanation: string
   my_choice: number
+  script?: string
+  script_ko?: string
 }
 
 // 4단계: 출석·플래너·타이머·리포트
@@ -247,6 +266,7 @@ export interface StudyProgressRow {
   tries: number
   wrong: number
   cleared: boolean
+  miss?: number
 }
 
 export interface LessonExtension {
@@ -262,7 +282,7 @@ export interface LessonSummary extends Lesson {
   qCleared: number
 }
 
-export interface StudyItem {
+export interface StudyItem extends LcMedia {
   question_id: string
   pos: number
   kind: QKind
@@ -271,14 +291,24 @@ export interface StudyItem {
   streak: number
   tries: number
   cleared: boolean
+  miss?: number
 }
 
 export interface StudyAnswer {
   correct: boolean
+  /** LC에서 틀렸을 때는 -1 (정답을 알려주지 않음) */
   answer: number
   explanation: string
   streak: number
   cleared: boolean
+  /** LC에서 틀림: 같은 문제를 다시 풀어요 */
+  retry?: boolean
+  /** 1 다시 듣기 · 2 영어 스크립트 · 3 스크립트 + 한글 해석 */
+  hint?: number
+  script?: string | null
+  script_ko?: string | null
+  /** LC 정답 뒤 Part 1·2 보기 글 */
+  choices?: string[] | null
 }
 
 export interface SignUpInput {
@@ -325,6 +355,8 @@ export interface Api {
   listQuestions(): Promise<Question[]>
   insertQuestions(qs: NewQuestion[]): Promise<Question[]>
   updateQuestion(id: string, patch: Partial<NewQuestion>): Promise<void>
+  /** LC 음원·사진 올리기 → 공개 주소 */
+  uploadMedia(file: File): Promise<string>
   deleteQuestion(id: string): Promise<void>
   listTests(): Promise<Test[]>
   getTest(id: string): Promise<{ test: Test; questions: Question[] }>

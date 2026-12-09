@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import type { NewQuestion, Question, QKind, Word } from '../lib/types'
 import { KIND_LABEL } from '../lib/study'
+import { isLc } from '../lib/lc'
+import { LcSetCard } from './LcUI'
 
 /** Part 5 문장의 빈칸(-------)을 눈에 띄게 */
 export function Prompt({ text, kind, big }: { text: string; kind: QKind; big?: boolean }) {
+  if (isLc(kind)) return text ? <div style={{ fontSize: big ? 17 : 15, fontWeight: 700, lineHeight: 1.5, textAlign: 'left' }}>{text}</div> : null
   if (kind === 'meaning') return <div style={{ fontSize: big ? 34 : 18, fontWeight: 800 }}>{text}</div>
   const parts = text.split(/-{3,}|_{3,}/)
   return (
@@ -19,6 +22,7 @@ export function Prompt({ text, kind, big }: { text: string; kind: QKind; big?: b
 }
 
 export function QuestionCard({ q, n, actions, words }: { q: Question; n?: number; actions?: React.ReactNode; words?: Map<number, Word> }) {
+  if (isLc(q.kind)) return <LcSetCard qs={[q]} n={n} actions={actions} />
   const w = q.word_id ? words?.get(q.word_id) : undefined
   return (
     <div className="card stack" style={{ gap: 10 }}>

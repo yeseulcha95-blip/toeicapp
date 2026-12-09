@@ -3,7 +3,9 @@
 import type { Api, Attempt, ClassRow, Enrollment, Lesson, LessonExtension, LessonSummary, StudyProgressRow, VideoProgress, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, TermArchive, TermReset, Test, TimerLog, Word } from './types'
 import demoQuestions from '../data/demo-questions.json'
 import demoWords from '../data/demo-words.json'
+import { demoLc } from '../data/demo-lc'
 import { addDays, digits, kstDate, maskName } from './util'
+import { isLc, studentChoices, ttsText } from './lc'
 
 interface DB {
   users: (Profile & { password: string })[]
@@ -30,7 +32,7 @@ interface DB {
   session: string | null
 }
 
-const KEY = 'chalyeok-demo-v6'
+const KEY = 'chalyeok-demo-v7'
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 const uuid = () => crypto.randomUUID()
@@ -84,7 +86,7 @@ function seed(): DB {
       { student_id: 's-haneul', day: 1, mode: 'test', score: 18, total: 20, wrong_word_ids: [], wrong_count: 2, seconds: 150, created_at: daysAgo(1) },
       { student_id: 's-seojun', day: 1, mode: 'test', score: 12, total: 20, wrong_word_ids: [], wrong_count: 8, seconds: 170, created_at: daysAgo(1) },
     ],
-    questions: demoQuestions as Question[],
+    questions: [...(demoQuestions as Question[]), ...demoLc],
     tests: [],
     testQuestions: [],
     attempts: [],
@@ -107,6 +109,7 @@ function demoStage5(): Pick<DB, 'lessons' | 'lessonQuestions' | 'extensions' | '
   const l2 = mk('demo-lesson-1', 7, '오리엔테이션 · 공부 방법', '차력토익 공부 순서: 암기카드 → 리콜학습 → Day 테스트\n매일 출석하고 공부 타이머를 켜 주세요.', -2)
   const lessonQuestions = [
     ...qs.slice(0, 6).map((q, i) => ({ lesson_id: l1.id, question_id: q, position: i + 1 })),
+    ...demoLc.map((q, i) => ({ lesson_id: l1.id, question_id: q.id, position: 7 + i })),
     ...qs.slice(6, 9).map((q, i) => ({ lesson_id: l2.id, question_id: q, position: i + 1 })),
   ]
   const vp = (lesson_id: string, student_id: string, watched: number, completed: boolean): VideoProgress => ({
@@ -448,6 +451,17 @@ export function createDemoApi(): Api {
       commit()
     },
 
+    async uploadMedia(file) {
+      // 체험판은 서버가 없어서 이 기기에만 저장해요 (용량 제한 때문에 작은 파일만)
+      if (file.size > 1.5 * 1024 * 1024) throw new Error('체험판에서는 1.5MB 이하 파일만 올릴 수 있어요. 실제 앱에서는 20MB까지 돼요.')
+      return await new Promise<string>((res, rej) => {
+        const r = new FileReader()
+        r.onload = () => res(String(r.result))
+        r.onerror = () => rej(new Error('파일을 읽지 못했어요'))
+        r.readAsDataURL(file)
+      })
+    },
+
     async deleteQuestion(id) {
       db.questions = (db.questions ?? []).filter((x) => x.id !== id)
       db.testQuestions = (db.testQuestions ?? []).filter((x) => x.question_id !== id)
@@ -522,7 +536,10 @@ export function createDemoApi(): Api {
       if (t.end_at && Date.now() > Date.parse(t.end_at)) throw new Error('응시 기간이 끝났어요')
       if ((db.attempts ?? []).filter((a) => a.test_id === id && a.student_id === me().id).length >= t.max_attempts) throw new Error('응시 횟수를 모두 썼어요')
       const { questions } = await this.getTest(id)
-      return questions.map((q, i) => ({ question_id: q.id, pos: i + 1, kind: q.kind, prompt: q.prompt, choices: q.choices }))
+      return questions.map((q, i) => ({
+        question_id: q.id, pos: i + 1, kind: q.kind, prompt: q.prompt, choices: studentChoices(q),
+        set_id: q.set_id ?? null, set_pos: q.set_pos ?? null, audio_url: q.audio_url ?? null, image_url: q.image_url ?? null, tts: ttsText(q),
+      }))
     },
 
     async submitTest(id, answers, seconds) {
@@ -542,7 +559,10 @@ export function createDemoApi(): Api {
       const last = mine[mine.length - 1]
       if (!last) throw new Error('먼저 응시해 주세요')
       const { questions } = await this.getTest(id)
-      return questions.map((q, i) => ({ question_id: q.id, pos: i + 1, kind: q.kind, prompt: q.prompt, choices: q.choices, answer: q.answer, explanation: q.explanation, my_choice: last.answers[q.id] ?? -1 }))
+      return questions.map((q, i) => ({
+        question_id: q.id, pos: i + 1, kind: q.kind, prompt: q.prompt, choices: q.choices, answer: q.answer, explanation: q.explanation, my_choice: last.answers[q.id] ?? -1,
+        set_id: q.set_id ?? null, set_pos: q.set_pos ?? null, audio_url: q.audio_url ?? null, image_url: q.image_url ?? null, script: q.script ?? '', script_ko: q.script_ko ?? '',
+      }))
     },
 
     async mySessions() {
@@ -758,7 +778,10 @@ export function createDemoApi(): Api {
         .map((x) => {
           const q = (db.questions ?? []).find((y) => y.id === x.question_id)!
           const sp = (db.study ?? []).find((y) => y.lesson_id === lid && y.question_id === q.id && y.student_id === id)
-          return { question_id: q.id, pos: x.position, kind: q.kind, prompt: q.prompt, choices: q.choices, streak: sp?.streak ?? 0, tries: sp?.tries ?? 0, cleared: sp?.cleared ?? false }
+          return {
+            question_id: q.id, pos: x.position, kind: q.kind, prompt: q.prompt, choices: studentChoices(q), streak: sp?.streak ?? 0, tries: sp?.tries ?? 0, cleared: sp?.cleared ?? false,
+            set_id: q.set_id ?? null, set_pos: q.set_pos ?? null, audio_url: q.audio_url ?? null, image_url: q.image_url ?? null, tts: ttsText(q), miss: sp?.miss ?? 0,
+          }
         })
     },
 
@@ -776,9 +799,18 @@ export function createDemoApi(): Api {
       sp.streak = ok ? sp.streak + 1 : 0
       sp.tries++
       if (!ok) sp.wrong++
+      sp.miss = ok ? 0 : (sp.miss ?? 0) + 1
       if (ok && sp.streak >= 2) sp.cleared = true
       commit()
-      return { correct: ok, answer: q.answer, explanation: q.explanation, streak: sp.streak, cleared: sp.cleared }
+      const lc = isLc(q.kind)
+      if (lc && !ok) {
+        const hint = Math.min(sp.miss, 3)
+        return { correct: false, answer: -1, explanation: '', streak: sp.streak, cleared: sp.cleared, retry: true, hint, script: hint >= 2 ? q.script ?? '' : null, script_ko: hint >= 3 ? q.script_ko ?? '' : null }
+      }
+      return {
+        correct: ok, answer: q.answer, explanation: q.explanation, streak: sp.streak, cleared: sp.cleared, retry: false, hint: 0,
+        script: lc ? q.script ?? '' : null, script_ko: lc ? q.script_ko ?? '' : null, choices: lc ? q.choices : null,
+      }
     },
 
     async lessonStudyReset(lid) {

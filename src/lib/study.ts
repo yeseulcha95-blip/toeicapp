@@ -94,4 +94,7 @@ export function makeMeaningQuestion(w: Word, pool: Word[]): NewQuestion {
   }
 }
 
-export const KIND_LABEL: Record<string, string> = { meaning: '뜻 고르기', vocab: 'Part 5 어휘', pos: 'Part 5 품사' }
+export const KIND_LABEL: Record<string, string> = {
+  meaning: '뜻 고르기', vocab: 'Part 5 어휘', pos: 'Part 5 품사',
+  lc1: 'Part 1 사진', lc2: 'Part 2 응답', lc3: 'Part 3 대화', lc4: 'Part 4 담화',
+}

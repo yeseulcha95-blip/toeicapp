@@ -6,6 +6,8 @@ import { BackButton } from '../components/ui'
 import { Prompt } from '../components/QuestionUI'
 import { errMsg, shortDate } from '../lib/util'
 import { KIND_LABEL, formatSeconds, shuffle } from '../lib/study'
+import { LC_INFO, groupSets, isLc, spokenChoices } from '../lib/lc'
+import { LcAudio, LcScript } from '../components/LcUI'
 
 export function studentTestState(t: Test, mine: Attempt[]) {
   const now = Date.now()
@@ -51,7 +53,9 @@ export default function StudentTest() {
     setErr('')
     try {
       const list = await api.startTest(test.id)
-      setQs(test.shuffle ? shuffle(list) : list)
+      // LC 세트(Part 3·4)는 섞어도 3문항이 붙어서 순서대로 나와요
+      const groups = groupSets(list)
+      setQs((test.shuffle ? shuffle(groups) : groups).flat())
       setAnswers({})
       setI(0)
       setPicked(undefined)
@@ -64,13 +68,21 @@ export default function StudentTest() {
 
   const q = qs[i]
   const limit = test?.per_question_sec ?? 20
+  // LC: 음원이 있는 문항(세트의 첫 문항)은 음원이 끝난 뒤부터 시간이 줄어요
+  const needsAudio = !!q && isLc(q.kind) && (!q.set_id || qs[i - 1]?.set_id !== q.set_id)
+  const [heard, setHeard] = useState(false)
+
+  useEffect(() => {
+    setHeard(false)
+  }, [i, phase])
 
   useEffect(() => {
     if (phase !== 'run' || !q) return
     setLeft(limit)
+    if (needsAudio && !heard) return
     const t = window.setInterval(() => setLeft((l) => l - 1), 1000)
     return () => window.clearInterval(t)
-  }, [phase, i, q, limit])
+  }, [phase, i, q, limit, needsAudio, heard])
 
   useEffect(() => {
     if (phase === 'run' && left <= 0 && picked === undefined) choose(-1)
@@ -128,7 +140,7 @@ export default function StudentTest() {
           </div>
           {(test.start_at || test.end_at) && <div className="small muted">응시 기간 {shortDate(test.start_at)} ~ {shortDate(test.end_at)}</div>}
           <p className="small muted" style={{ lineHeight: 1.6 }}>
-            뜻 고르기와 Part 5 빈칸 문제가 섞여 나와요. 시간이 지나면 다음 문항으로 넘어가고, 이전 문항으로는 돌아갈 수 없어요. 시작하면 응시 1회로 세지니 끝까지 풀어 주세요.
+            뜻 고르기, Part 5 빈칸, LC(듣기) 문제가 나올 수 있어요. LC 음원은 <b>한 번만</b> 들을 수 있고, 음원이 끝나면 시간이 줄기 시작해요. 소리를 켜 주세요. 시간이 지나면 다음 문항으로 넘어가고, 이전 문항으로는 돌아갈 수 없어요. 시작하면 응시 1회로 세지니 끝까지 풀어 주세요.
           </p>
           {best && <div className="notice small">지금까지 최고 점수 <b>{best.score} / {best.total}</b></div>}
           {err && <div className="error">{err}</div>}
@@ -167,6 +179,7 @@ export default function StudentTest() {
                     <span className="chip">{KIND_LABEL[r.kind]}</span>
                     <span className={`chip ${ok ? 'indigo' : 'orange'}`}>{ok ? '정답' : r.my_choice < 0 ? '시간 초과' : '오답'}</span>
                   </div>
+                  {isLc(r.kind) && r.image_url && (!r.set_id || review[k - 1]?.set_id !== r.set_id) && <img className="lc-img" src={r.image_url} alt="문제 사진" />}
                   <Prompt text={r.prompt} kind={r.kind} />
                   <div className="q-choices">
                     {r.choices.map((c, j) => (
@@ -176,6 +189,7 @@ export default function StudentTest() {
                     ))}
                   </div>
                   {r.explanation && <div className="tiny muted" style={{ lineHeight: 1.5 }}>{r.explanation}</div>}
+                  {isLc(r.kind) && <ReviewLc r={r} first={!r.set_id || review[k - 1]?.set_id !== r.set_id} />}
                 </div>
               )
             })}
@@ -199,7 +213,10 @@ export default function StudentTest() {
       {q && (
         <>
           <div className="card stack" style={{ minHeight: 150, justifyContent: 'center', textAlign: q.kind === 'meaning' ? 'center' : 'left' }}>
-            <span className="tiny muted">{q.kind === 'meaning' ? '알맞은 뜻을 고르세요' : '빈칸에 알맞은 것을 고르세요'}</span>
+            <span className="tiny muted">{isLc(q.kind) ? `${LC_INFO[q.kind].label} · ${LC_INFO[q.kind].howTo}` : q.kind === 'meaning' ? '알맞은 뜻을 고르세요' : '빈칸에 알맞은 것을 고르세요'}</span>
+            {isLc(q.kind) && q.image_url && <img className="lc-img" src={q.image_url} alt="문제 사진" />}
+            {needsAudio && <LcAudio key={q.question_id} src={q.audio_url} tts={q.tts} autoPlay maxPlays={1} onEnded={() => setHeard(true)} />}
+            {isLc(q.kind) && !needsAudio && <span className="tiny muted">앞 문항과 같은 대화·담화예요.</span>}
             <Prompt text={q.prompt} kind={q.kind} big />
           </div>
           <div className="stack" style={{ gap: 10 }}>
@@ -211,7 +228,7 @@ export default function StudentTest() {
                 style={{ height: 'auto', minHeight: 54, whiteSpace: 'normal', justifyContent: 'flex-start', textAlign: 'left', padding: '12px 16px', fontWeight: 500 }}
                 onClick={() => choose(k)}
               >
-                <b style={{ color: 'var(--muted)', marginRight: 8 }}>{'ABCD'[k]}</b>
+                <b style={{ color: 'var(--muted)', marginRight: 8 }}>{spokenChoices(q.kind) ? `(${'ABCD'[k]})` : 'ABCD'[k]}</b>
                 {c}
               </button>
             ))}
@@ -219,6 +236,19 @@ export default function StudentTest() {
         </>
       )}
       {err && <div className="error">{err}</div>}
+    </div>
+  )
+}
+
+/** 결과 화면: LC 음원 다시 듣기 + 스크립트·해석 (세트는 첫 문항에만) */
+function ReviewLc({ r, first }: { r: ReviewItem; first: boolean }) {
+  const [open, setOpen] = useState(false)
+  if (!first) return <span className="tiny muted">스크립트는 이 세트의 첫 문항에서 볼 수 있어요.</span>
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <LcAudio src={r.audio_url} tts={r.audio_url ? null : r.script} />
+      <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(!open)}>{open ? '스크립트 닫기' : '스크립트·해석 보기'}</button>
+      {open && <LcScript script={r.script} ko={r.script_ko} />}
     </div>
   )
 }

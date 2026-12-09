@@ -248,6 +248,15 @@ export function createSupabaseApi(url: string, key: string): Api {
       check(await sb.from('questions').update(patch).eq('id', qid))
     },
 
+    async uploadMedia(file) {
+      const id = await uid()
+      const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'bin'
+      const path = `${id}/${crypto.randomUUID()}.${ext}`
+      const { error } = await sb.storage.from('lc-media').upload(path, file, { contentType: file.type || undefined, upsert: false })
+      if (error) throw new Error(/bucket|not found/i.test(error.message) ? '음원 저장소가 아직 없어요. migration-8.sql 을 먼저 실행해 주세요.' : error.message)
+      return sb.storage.from('lc-media').getPublicUrl(path).data.publicUrl
+    },
+
     async deleteQuestion(qid) {
       check(await sb.from('questions').delete().eq('id', qid))
     },

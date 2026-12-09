@@ -3,6 +3,8 @@ import { api } from '../lib/api'
 import type { NewQuestion, Question, QKind, Word } from '../lib/types'
 import { Icon, Modal, useToast } from '../components/ui'
 import { QuestionCard, QuestionForm } from '../components/QuestionUI'
+import { LcForm, LcSetCard } from '../components/LcUI'
+import { groupSets, isLc } from '../lib/lc'
 import { TeacherHeader } from './TeacherHome'
 import { errMsg } from '../lib/util'
 
@@ -34,10 +36,11 @@ export default function TeacherBank() {
   const toast = useToast()
   const [qs, setQs] = useState<Question[] | null>(null)
   const [words, setWords] = useState<Word[]>([])
-  const [kind, setKind] = useState<'all' | QKind>('all')
+  const [kind, setKind] = useState<'all' | 'lc' | QKind>('all')
   const [day, setDay] = useState<number | 0>(0)
   const [onlyUnreviewed, setOnlyUnreviewed] = useState(false)
   const [editing, setEditing] = useState<Question | 'new' | null>(null)
+  const [lcEditing, setLcEditing] = useState<Question[] | 'new' | null>(null)
   const [pasting, setPasting] = useState(false)
   const [err, setErr] = useState('')
 
@@ -54,7 +57,10 @@ export default function TeacherBank() {
 
   const wordMap = useMemo(() => new Map(words.map((w) => [w.id, w])), [words])
   const days = useMemo(() => [...new Set((qs ?? []).map((q) => q.day).filter((d): d is number => !!d))].sort((a, b) => a - b), [qs])
-  const shown = (qs ?? []).filter((q) => q.kind !== 'meaning' && (kind === 'all' || q.kind === kind) && (!day || q.day === day) && (!onlyUnreviewed || !q.reviewed))
+  const shown = (qs ?? []).filter(
+    (q) => q.kind !== 'meaning' && (kind === 'all' || q.kind === kind || (kind === 'lc' && isLc(q.kind))) && (!day || q.day === day || isLc(q.kind)) && (!onlyUnreviewed || !q.reviewed),
+  )
+  const groups = groupSets(shown)
   const unreviewed = (qs ?? []).filter((q) => q.kind !== 'meaning' && !q.reviewed).length
 
   return (
@@ -63,12 +69,13 @@ export default function TeacherBank() {
       <main className="wide">
         <div className="between">
           <div>
-            <div className="small muted">Part 5 문제를 검수하고 쌓아 두는 곳이에요. 테스트를 만들 때 여기서 꺼내 써요.</div>
+            <div className="small muted">Part 5와 LC(Part 1~4) 문제를 검수하고 쌓아 두는 곳이에요. 테스트를 만들 때 여기서 꺼내 써요.</div>
             <h1 style={{ fontSize: 26, fontWeight: 800, marginTop: 4 }}>문제 은행</h1>
           </div>
           <div className="row">
             <button className="btn" onClick={() => setPasting(true)}>여러 문제 붙여 넣기</button>
-            <button className="btn primary" onClick={() => setEditing('new')}>{Icon.plus()} 새 문제</button>
+            <button className="btn" onClick={() => setLcEditing('new')}>{Icon.plus()} 새 LC 문제</button>
+            <button className="btn primary" onClick={() => setEditing('new')}>{Icon.plus()} 새 Part 5 문제</button>
           </div>
         </div>
         {err && <div className="error">{err}</div>}
@@ -80,9 +87,9 @@ export default function TeacherBank() {
         )}
         <div className="row">
           <div className="seg">
-            {(['all', 'vocab', 'pos'] as const).map((k) => (
+            {(['all', 'vocab', 'pos', 'lc'] as const).map((k) => (
               <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>
-                {k === 'all' ? '전체' : k === 'vocab' ? '어휘' : '품사'}
+                {k === 'all' ? '전체' : k === 'vocab' ? '어휘' : k === 'pos' ? '품사' : 'LC'}
               </button>
             ))}
           </div>
@@ -91,12 +98,44 @@ export default function TeacherBank() {
             {days.map((d) => <option key={d} value={d}>Day {d}</option>)}
           </select>
           <label className="check"><input type="checkbox" checked={onlyUnreviewed} onChange={(e) => setOnlyUnreviewed(e.target.checked)} /> 검수 전만</label>
-          <span className="small muted">{shown.length}문제</span>
+          <span className="small muted">{shown.length}문항</span>
         </div>
         {!qs && <div className="muted">불러오는 중…</div>}
         {qs && shown.length === 0 && <div className="card empty">조건에 맞는 문제가 없어요.</div>}
         <div className="q-grid">
-          {shown.map((q) => (
+          {groups.map((g) => {
+            const q = g[0]
+            if (isLc(q.kind))
+              return (
+                <LcSetCard
+                  key={q.id}
+                  qs={g}
+                  actions={
+                    <>
+                      {g.some((x) => !x.reviewed) && (
+                        <button className="btn sm primary" onClick={async () => { for (const x of g) await api.updateQuestion(x.id, { reviewed: true }); toast.show('검수 완료했어요'); load() }}>검수 완료</button>
+                      )}
+                      <button className="btn sm" onClick={() => setLcEditing(g)}>수정</button>
+                      <button
+                        className="btn sm ghost"
+                        style={{ color: 'var(--orange)' }}
+                        onClick={async () => {
+                          try {
+                            for (const x of g) await api.deleteQuestion(x.id)
+                            toast.show('삭제했어요')
+                            load()
+                          } catch (e) {
+                            toast.show(errMsg(e))
+                          }
+                        }}
+                      >
+                        삭제
+                      </button>
+                    </>
+                  }
+                />
+              )
+            return (
             <QuestionCard
               key={q.id}
               q={q}
@@ -125,7 +164,8 @@ export default function TeacherBank() {
                 </>
               }
             />
-          ))}
+            )
+          })}
         </div>
       </main>
 
@@ -138,6 +178,21 @@ export default function TeacherBank() {
               if (editing === 'new') await api.insertQuestions([q])
               else await api.updateQuestion(editing.id, q)
               setEditing(null)
+              toast.show('저장했어요')
+              load()
+            }}
+          />
+        </Modal>
+      )}
+      {lcEditing && (
+        <Modal title={lcEditing === 'new' ? '새 LC 문제' : 'LC 문제 수정'} onClose={() => setLcEditing(null)}>
+          <LcForm
+            initial={lcEditing === 'new' ? undefined : lcEditing}
+            onSave={async (list) => {
+              const fresh = list.filter((x) => !x.id)
+              for (const { id, ...rest } of list) if (id) await api.updateQuestion(id, rest)
+              if (fresh.length) await api.insertQuestions(fresh.map(({ id: _id, ...rest }) => (void _id, rest)))
+              setLcEditing(null)
               toast.show('저장했어요')
               load()
             }}

@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import type { Attempt, ClassRow, Enrollment, Question, Test, Word } from '../lib/types'
 import { Icon, Modal, useToast } from '../components/ui'
 import { QuestionCard, QuestionForm } from '../components/QuestionUI'
+import { LC_INFO, groupSets, isLc } from '../lib/lc'
 import { TeacherHeader } from './TeacherHome'
 import { testState } from './TeacherTests'
 import { errMsg, formatPhone, shortDate } from '../lib/util'
@@ -135,8 +136,8 @@ export default function TeacherTestEdit() {
                   actions={
                     <>
                       {!q.reviewed && <button className="btn sm primary" onClick={() => api.updateQuestion(q.id, { reviewed: true }).then(load)}>검수 완료</button>}
-                      <button className="btn sm" onClick={() => setModal({ edit: q })}>수정</button>
-                      <button className="btn sm" onClick={() => regenerate(q)} title={q.kind === 'meaning' ? '보기를 새로 뽑아요' : '같은 유형의 다른 문제로 바꿔요'}>다시 만들기</button>
+                      {!isLc(q.kind) && <button className="btn sm" onClick={() => setModal({ edit: q })}>수정</button>}
+                      {!isLc(q.kind) && <button className="btn sm" onClick={() => regenerate(q)} title={q.kind === 'meaning' ? '보기를 새로 뽑아요' : '같은 유형의 다른 문제로 바꿔요'}>다시 만들기</button>}
                       <button className="btn sm ghost" style={{ color: 'var(--orange)' }} onClick={() => remove(q)}>빼기</button>
                     </>
                   }
@@ -349,7 +350,7 @@ function Results({ test, qs, attempts, enrolls, words }: { test: Test; qs: Quest
               <div key={q.id} className="stack" style={{ gap: 4 }}>
                 <div className="between small">
                   <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    <b>{n}.</b> <span className="muted">{KIND_LABEL[q.kind]}</span> {q.prompt}
+                    <b>{n}.</b> <span className="muted">{KIND_LABEL[q.kind]}</span> {q.prompt || (q.script ?? '').split('\n')[0]}
                   </span>
                   <b style={{ color: rate < 60 ? 'var(--orange)' : 'var(--indigo)' }}>{rate}%</b>
                 </div>
@@ -378,35 +379,50 @@ function Results({ test, qs, attempts, enrolls, words }: { test: Test; qs: Quest
 
 export function BankPicker({ bank, words, onClose, onPick }: { bank: Question[]; words: Map<number, Word>; onClose: () => void; onPick: (q: Question[]) => void }) {
   const [sel, setSel] = useState<Set<string>>(new Set())
-  const [kind, setKind] = useState<'vocab' | 'pos'>('vocab')
-  const list = bank.filter((q) => q.kind === kind)
+  const [kind, setKind] = useState<'vocab' | 'pos' | 'lc'>('vocab')
+  const list = bank.filter((q) => (kind === 'lc' ? isLc(q.kind) : q.kind === kind))
+  // LC 세트(Part 3·4)는 3문항을 한꺼번에 고르고 빼요
+  const groups = groupSets(list)
+  const lcCount = bank.filter((q) => isLc(q.kind)).length
   return (
     <Modal title="문제 은행에서 추가" onClose={onClose}>
       <div className="seg">
         <button className={kind === 'vocab' ? 'on' : ''} onClick={() => setKind('vocab')}>어휘 {bank.filter((q) => q.kind === 'vocab').length}</button>
         <button className={kind === 'pos' ? 'on' : ''} onClick={() => setKind('pos')}>품사 {bank.filter((q) => q.kind === 'pos').length}</button>
+        <button className={kind === 'lc' ? 'on' : ''} onClick={() => setKind('lc')}>LC {lcCount}</button>
       </div>
       <div className="stack" style={{ maxHeight: '50vh', overflow: 'auto', gap: 8 }}>
-        {list.length === 0 && <div className="empty">더 넣을 문제가 없어요.</div>}
-        {list.map((q) => (
-          <label key={q.id} className="check card tight" style={{ cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={sel.has(q.id)}
-              onChange={(e) => {
-                const s = new Set(sel)
-                if (e.target.checked) s.add(q.id)
-                else s.delete(q.id)
-                setSel(s)
-              }}
-            />
-            <span className="small" style={{ lineHeight: 1.5 }}>
-              <span className="muted">Day {q.day ?? '-'} · {q.word_id ? words.get(q.word_id)?.word : ''} {!q.reviewed && '· 검수 전'}</span>
-              <br />
-              {q.prompt}
-            </span>
-          </label>
-        ))}
+        {groups.length === 0 && <div className="empty">더 넣을 문제가 없어요.</div>}
+        {groups.map((g) => {
+          const q = g[0]
+          const lc = isLc(q.kind)
+          return (
+            <label key={q.id} className="check card tight" style={{ cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={sel.has(q.id)}
+                onChange={(e) => {
+                  const s = new Set(sel)
+                  for (const x of g) {
+                    if (e.target.checked) s.add(x.id)
+                    else s.delete(x.id)
+                  }
+                  setSel(s)
+                }}
+              />
+              <span className="small" style={{ lineHeight: 1.5 }}>
+                <span className="muted">
+                  {lc
+                    ? `${LC_INFO[q.kind].label} ${LC_INFO[q.kind].title}${g.length > 1 ? ` · ${g.length}문항` : ''}${q.audio_url ? '' : ' · 임시 음성'}`
+                    : `Day ${q.day ?? '-'} · ${q.word_id ? words.get(q.word_id)?.word ?? '' : ''}`}
+                  {!q.reviewed && ' · 검수 전'}
+                </span>
+                <br />
+                {lc ? (g.map((x) => x.prompt).filter(Boolean).join(' / ') || (q.script ?? '').split('\n')[0]) : q.prompt}
+              </span>
+            </label>
+          )
+        })}
       </div>
       <button className="btn primary block" disabled={sel.size === 0} onClick={() => onPick(bank.filter((q) => sel.has(q.id)))}>{sel.size}문항 추가</button>
     </Modal>
