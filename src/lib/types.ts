@@ -8,6 +8,7 @@ export interface Profile {
   phone: string
   role: Role
   accent: Accent
+  nickname?: string
 }
 
 export interface ClassRow {
@@ -170,6 +171,15 @@ export interface Presence {
   me: boolean
 }
 
+export interface ClassSeat {
+  seat: number
+  label: string // 친구가 정한 별명, 없으면 이름 가운데를 가림(박*민). 나는 '나'
+  studying: boolean
+  started_at: string | null
+  today_seconds: number
+  me: boolean
+}
+
 export interface StudentReport {
   student: Profile
   attendance: string[]
@@ -193,7 +203,7 @@ export interface Api {
   signUp(input: SignUpInput): Promise<Profile>
   signIn(username: string, password: string): Promise<Profile>
   signOut(): Promise<void>
-  updateMe(patch: Partial<Pick<Profile, 'name' | 'phone' | 'accent'>>): Promise<void>
+  updateMe(patch: Partial<Pick<Profile, 'name' | 'phone' | 'accent' | 'nickname'>>): Promise<void>
 
   // 선생님
   listClasses(): Promise<ClassRow[]>
@@ -251,6 +261,7 @@ export interface Api {
   myTimerLogs(from: string, to: string): Promise<TimerLog[]>
   presencePing(active: boolean, startedAt?: string): Promise<void>
   studyingNow(): Promise<Presence[]>
+  classRoom(): Promise<ClassSeat[]>
 
   // 4단계: 선생님
   studentReport(studentId: string): Promise<StudentReport>

@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, Attempt, ClassRow, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, Test, TimerLog, Word } from './types'
+import type { Api, Attempt, ClassRow, ClassSeat, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, Test, TimerLog, Word } from './types'
 import { kstDate, usernameToEmail } from './util'
 
 function friendly(message: string): string {
@@ -358,6 +358,10 @@ export function createSupabaseApi(url: string, key: string): Api {
 
     async studyingNow() {
       return check(await sb.rpc('studying_now')) as Presence[]
+    },
+
+    async classRoom() {
+      return check(await sb.rpc('class_room')) as ClassSeat[]
     },
 
     async studentReport(sid) {

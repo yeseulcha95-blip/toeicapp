@@ -12,7 +12,20 @@ export default function Settings() {
   const nav = useNavigate()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
+  const [nick, setNick] = useState(user?.nickname ?? '')
   if (!user) return null
+
+  async function saveNick() {
+    const v = nick.trim().slice(0, 10)
+    try {
+      await api.updateMe({ nickname: v })
+      setUser({ ...user!, nickname: v })
+      setNick(v)
+      toast.show(v ? `공부방 별명을 ‘${v}’(으)로 정했어요` : '별명을 지웠어요. 이름 가운데를 가려서 보여요')
+    } catch (e) {
+      toast.show(errMsg(e))
+    }
+  }
 
   async function setAccent(a: Accent) {
     try {
@@ -35,6 +48,17 @@ export default function Settings() {
         <div className="small muted">아이디 {user.username} · {formatPhone(user.phone)}</div>
         <span className="chip indigo" style={{ alignSelf: 'flex-start' }}>{user.role === 'teacher' ? '선생님' : '학생'}</span>
       </div>
+
+      {user.role === 'student' && (
+        <div className="card stack">
+          <div className="bold">공부방 별명</div>
+          <p className="small muted" style={{ lineHeight: 1.5 }}>공부 타이머의 ‘우리 반 공부방’에서 내 자리 아래에 친구들에게 보이는 이름이에요. 비워 두면 이름 가운데를 가려서 보여요.</p>
+          <form className="row" onSubmit={(e) => { e.preventDefault(); saveNick() }}>
+            <input className="input grow" value={nick} maxLength={10} placeholder="예: 토익900" onChange={(e) => setNick(e.target.value)} aria-label="공부방 별명" />
+            <button className="btn primary" disabled={nick.trim() === (user.nickname ?? '')}>저장</button>
+          </form>
+        </div>
+      )}
 
       <div className="card stack">
         <div className="bold">기본 억양</div>

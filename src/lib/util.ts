@@ -61,6 +61,15 @@ export function errMsg(e: unknown) {
   return e instanceof Error ? e.message : String(e)
 }
 
+/** 친구 이름 가운데 가리기: 박지민 → 박*민 */
+export function maskName(n: string) {
+  const c = [...(n ?? '')]
+  if (c.length === 0) return '친구'
+  if (c.length === 1) return c[0]
+  if (c.length === 2) return `${c[0]}*`
+  return c[0] + '*'.repeat(c.length - 2) + c[c.length - 1]
+}
+
 // ---------- 4단계: 한국 시간 기준 날짜 ----------
 const KST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' })
 /** 한국 시간 기준 YYYY-MM-DD */

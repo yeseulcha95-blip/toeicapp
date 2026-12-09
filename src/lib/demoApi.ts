@@ -3,7 +3,7 @@
 import type { Api, Attempt, ClassRow, Enrollment, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, Test, TimerLog, Word } from './types'
 import demoQuestions from '../data/demo-questions.json'
 import demoWords from '../data/demo-words.json'
-import { addDays, digits, kstDate } from './util'
+import { addDays, digits, kstDate, maskName } from './util'
 
 interface DB {
   users: (Profile & { password: string })[]
@@ -23,7 +23,7 @@ interface DB {
   session: string | null
 }
 
-const KEY = 'chalyeok-demo-v4'
+const KEY = 'chalyeok-demo-v5'
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 const uuid = () => crypto.randomUUID()
@@ -38,11 +38,13 @@ function seed(): DB {
     ({ id, username, name, phone, role: 'student' as const, accent: 'us' as const, password: '1234' })
   const students = [
     mk('s-jimin', 'student', '박지민', '01020450457'),
-    mk('s-haneul', 'haneul', '김하늘', '01023412341'),
+    { ...mk('s-haneul', 'haneul', '김하늘', '01023412341'), nickname: '하늘빛' },
     mk('s-seojun', 'seojun', '이서준', '01088128812'),
     mk('s-jiwoo', 'jiwoo', '최지우', '01033103310'),
     mk('s-hyunwoo', 'hyunwoo', '강현우', '01099219921'),
     mk('s-doyun', 'doyun', '정도윤', '01066046604'),
+    mk('s-yuna', 'yuna', '윤유나', '01045674567'),
+    { ...mk('s-dohyun', 'dohyun', '한도현', '01078907890'), nickname: '토익900' },
   ]
   const c: ClassRow = {
     id: 'demo-class', teacher_id: t.id, name: '토익 750 · 12월반', schedule: '월·수·금 19:00', invite_code: 'K7Q2PM', created_at: daysAgo(10),
@@ -62,6 +64,8 @@ function seed(): DB {
       e('s-doyun', 'withdrawn', 40, 12),
       e('s-jiwoo', 'pending', 1),
       e('s-hyunwoo', 'pending', 0),
+      e('s-yuna', 'active', 6),
+      e('s-dohyun', 'active', 5),
     ],
     preadds: [{ id: uuid(), class_id: c.id, name: '오민재', phone: '01012871287', created_at: daysAgo(2) }],
     progress: [
@@ -104,6 +108,9 @@ function demoStage4(): Pick<DB, 'attendance' | 'planner' | 'timer'> {
   plan('s-jimin', today, 'Day 1 테스트 보기', false)
   plan('s-jimin', today, '오답노트 복습', false)
   plan('s-haneul', addDays(today, -2), 'Day 1 리콜학습', true)
+  // 오늘 이미 기록한 공부 시간 (공부방에서 쉬는 자리에 표시)
+  for (const [sid, min] of [['s-yuna', 75], ['s-haneul', 40], ['s-dohyun', 30]] as const)
+    timer.push({ id: uuid(), student_id: sid, date: today, started_at: `${today}T08:00:00+09:00`, seconds: min * 60, created_at: `${today}T09:00:00+09:00` })
   return { attendance, planner, timer }
 }
 
@@ -200,6 +207,7 @@ export function createDemoApi(): Api {
     },
 
     async updateMe(patch) {
+      if (patch.nickname !== undefined) patch = { ...patch, nickname: patch.nickname.trim().slice(0, 10) }
       Object.assign(me(), patch)
       commit()
     },
@@ -573,17 +581,38 @@ export function createDemoApi(): Api {
       const myClasses = new Set(db.enrollments.filter((e) => e.student_id === id && e.status === 'active').map((e) => e.class_id))
       const mates = new Set(db.enrollments.filter((e) => myClasses.has(e.class_id) && e.status === 'active').map((e) => e.student_id))
       const name = (sid: string) => db.users.find((u) => u.id === sid)?.name ?? ''
+      const label = (sid: string) => { const u = db.users.find((x) => x.id === sid); return u?.nickname?.trim() || maskName(u?.name ?? '') }
       const out = (db.presence ?? [])
         .filter((p) => Date.now() - p.last_seen < 90000 && (p.student_id === id || mates.has(p.student_id)))
-        .map((p) => ({ student_id: p.student_id, name: name(p.student_id), started_at: p.started_at, me: p.student_id === id }))
+        .map((p) => ({ student_id: p.student_id, name: p.student_id === id ? name(p.student_id) : label(p.student_id), started_at: p.started_at, me: p.student_id === id }))
             // 체험 모드: 같은 반 친구들이 공부 중인 것처럼 보여줌
-      for (const [sid, min] of [['s-haneul', 25], ['s-seojun', 52]] as const) {
+      for (const [sid, min] of [['s-haneul', 25], ['s-seojun', 52], ['s-dohyun', 101]] as const) {
         if (!mates.has(sid) || id === sid) continue
         const t = new Date()
         t.setMinutes(t.getMinutes() - (min + (t.getMinutes() % 10)))
-        out.push({ student_id: sid, name: name(sid), started_at: t.toISOString(), me: false })
+        out.push({ student_id: sid, name: label(sid), started_at: t.toISOString(), me: false })
       }
       return out
+    },
+
+    async classRoom() {
+      const id = me().id
+      const myClasses = new Set(db.enrollments.filter((e) => e.student_id === id && e.status === 'active').map((e) => e.class_id))
+      const mates = db.enrollments
+        .filter((e) => myClasses.has(e.class_id) && e.status === 'active')
+        .sort((a, b) => (a.joined_at ?? '').localeCompare(b.joined_at ?? '') || a.student_id.localeCompare(b.student_id))
+        .map((e) => e.student_id)
+        .filter((v, i, arr) => arr.indexOf(v) === i)
+      const live = new Map((await this.studyingNow()).map((p) => [p.student_id, p.started_at]))
+      const today = kstDate()
+      return mates.map((sid, i) => ({
+        seat: i + 1,
+        label: sid === id ? '나' : (() => { const u = db.users.find((x) => x.id === sid); return u?.nickname?.trim() || maskName(u?.name ?? '') })(),
+        studying: live.has(sid),
+        started_at: live.get(sid) ?? null,
+        today_seconds: (db.timer ?? []).filter((t) => t.student_id === sid && t.date === today).reduce((s, t) => s + t.seconds, 0),
+        me: sid === id,
+      }))
     },
 
     async studentReport(sid) {

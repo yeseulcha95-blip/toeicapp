@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useSession } from '../lib/session'
-import type { Presence } from '../lib/types'
+import type { ClassSeat } from '../lib/types'
 import { BackButton } from '../components/ui'
 import { errMsg, hm, kstDate } from '../lib/util'
 
@@ -45,7 +45,7 @@ export default function StudyTimer() {
   const [st, setSt] = useState<TimerState | null>(loadState)
   const [now, setNow] = useState(Date.now())
   const [todaySec, setTodaySec] = useState(0)
-  const [mates, setMates] = useState<Presence[]>([])
+  const [seats, setSeats] = useState<ClassSeat[]>([])
   const [err, setErr] = useState('')
   const [saved, setSaved] = useState('')
   const running = !!st?.runningSince
@@ -65,7 +65,7 @@ export default function StudyTimer() {
 
   const refreshMates = useCallback(async () => {
     try {
-      setMates(await api.studyingNow())
+      setSeats(await api.classRoom())
     } catch {
       /* 친구 목록은 실패해도 타이머는 계속 */
     }
@@ -75,12 +75,11 @@ export default function StudyTimer() {
     loadToday()
   }, [loadToday])
 
-  // 1초마다 화면 갱신
+  // 1초마다 화면 갱신 (내 타이머와 공부방 친구들 시간)
   useEffect(() => {
-    if (!running) return
     const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
-  }, [running])
+  }, [])
 
   // 30초마다: 켜져 있으면 "공부 중" 신호 보내고, 같이 공부하는 친구 목록 새로고침
   useEffect(() => {
@@ -142,7 +141,6 @@ export default function StudyTimer() {
   }
 
   const sec = elapsed(st, now)
-  const others = mates.filter((m) => !m.me)
 
   return (
     <div className="mobile">
@@ -165,30 +163,78 @@ export default function StudyTimer() {
         <div className="small muted">오늘 기록한 공부 시간 <b style={{ color: 'var(--ink)' }}>{hm(todaySec)}</b></div>
       </div>
 
-      <div className="card stack">
-        <div className="between">
-          <b>같이 공부 중</b>
-          <span className="tiny muted">같은 반 친구 {others.length}명</span>
-        </div>
-        {others.length === 0 && <div className="small muted">지금 타이머를 켠 친구가 없어요. 먼저 시작해 보세요!</div>}
-        {others.map((m) => (
-          <div key={m.student_id} className="between">
-            <span className="row" style={{ gap: 8 }}>
-              <span className="live-dot" aria-hidden="true" />
-              <span className="bold">{m.name}</span>
-            </span>
-            <span className="small muted">{hm(Math.max(60, (Date.now() - Date.parse(m.started_at)) / 1000))}째</span>
-          </div>
-        ))}
-        <div className="tiny muted" style={{ lineHeight: 1.5 }}>
-          타이머를 켜고 이 화면을 열어 두면 같은 반 친구들에게 이름이 보여요. 공부 시간은 ‘끝내고 기록’을 눌러야 저장돼요.
-        </div>
-      </div>
+      <StudyRoom seats={seats} now={now} mySec={running ? sec : null} />
 
       <Link to="/s/calendar" className="card tight between" style={{ color: 'var(--ink)' }}>
         <span className="bold">학습 캘린더에서 기록 보기</span>
         <span className="muted">›</span>
       </Link>
+    </div>
+  )
+}
+
+/** 책상과 스탠드만 있는 빈자리 / 사람이 앉아 공부하는 자리 (직접 그린 단순 아이콘) */
+function Desk({ on }: { on: boolean }) {
+  return (
+    <svg viewBox="0 0 64 56" width="100%" style={{ maxWidth: 60 }} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      {/* 스탠드 */}
+      <path d="M50 30V18M45 18h10l-2.5-7h-5z" />
+      {on && <path d="M50 18l-6 9M50 18l6 9" opacity=".35" />}
+      {on ? (
+        <>
+          {/* 앉은 사람 + 펼친 책 */}
+          <circle cx="26" cy="13" r="6" />
+          <path d="M15 30c0-6.5 5-10.5 11-10.5S37 23.5 37 30" />
+          <path d="M18 30l8-3 8 3" />
+        </>
+      ) : (
+        <>
+          {/* 빈 의자 등받이 */}
+          <path d="M19 30v-9a3 3 0 013-3h8a3 3 0 013 3v9" opacity=".7" />
+        </>
+      )}
+      {/* 책상 */}
+      <path d="M6 30h52M10 30v20M54 30v20M10 38h44" />
+    </svg>
+  )
+}
+
+function hms(sec: number) {
+  const s = Math.max(0, Math.floor(sec))
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${Math.floor(s / 3600)}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`
+}
+
+/** 우리 반 공부방: 재원생마다 자리 하나. 공부 중이면 색이 켜지고 시간이 흘러가요. */
+function StudyRoom({ seats, now, mySec }: { seats: ClassSeat[]; now: number; mySec: number | null }) {
+  const view = seats.map((s) => {
+    const live = s.me ? mySec !== null : s.studying
+    const cur = s.me ? mySec ?? 0 : s.started_at ? (now - Date.parse(s.started_at)) / 1000 : 0
+    return { ...s, live, total: s.today_seconds + (live ? cur : 0) }
+  })
+  const n = view.filter((s) => s.live).length
+  return (
+    <div className="card stack">
+      <div className="between">
+        <b>우리 반 공부방</b>
+        <span className="small muted">공부 중 <b style={{ color: 'var(--orange)' }}>{n}명</b></span>
+      </div>
+      {view.length === 0 ? (
+        <div className="small muted">반에 가입하면 같은 반 친구들 자리가 여기에 보여요.</div>
+      ) : (
+        <div className="room">
+          {view.map((s) => (
+            <div key={s.seat} className={`seat ${s.live ? 'on' : ''} ${s.me ? 'me' : ''}`} aria-label={`${s.label}, ${s.live ? '공부 중' : '쉬는 중'}, 오늘 ${hms(s.total)}`}>
+              <Desk on={s.live} />
+              <span className="lb">{s.label}</span>
+              <span className="tm">{hms(s.total)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="tiny muted" style={{ lineHeight: 1.5 }}>
+        색이 켜진 자리는 지금 타이머를 켠 친구예요. 시간은 오늘 공부한 시간이고, 친구는 마이페이지에서 정한 별명으로 보이고, 별명이 없으면 이름 가운데를 가려서 보여요. 
+      </div>
     </div>
   )
 }

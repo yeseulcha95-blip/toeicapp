@@ -255,3 +255,9 @@ table.list.compact td, table.list.compact th { padding: 8px 10px; }
 }
 .preview-bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; background: var(--navy); color: #fff; font-size: 13px; font-weight: 700; }
 .preview-bar .btn { background: #fff; color: var(--navy); border-color: #fff; }
+.room { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 6px; background: var(--bg, #f3f4f8); border-radius: 14px; padding: 16px 8px; }
+.seat { display: flex; flex-direction: column; align-items: center; gap: 2px; color: #b8bdc9; }
+.seat .lb { font-size: 13px; font-weight: 700; margin-top: 4px; }
+.seat .tm { font-size: 12px; font-variant-numeric: tabular-nums; }
+.seat.on { color: var(--indigo); }
+.seat.me .lb { color: var(--orange); }
