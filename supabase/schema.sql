@@ -359,3 +359,22 @@ revoke all on public.profiles, public.classes, public.enrollments, public.class_
 -- 내부용 함수는 앱에서 직접 부르지 못하게
 revoke execute on function public.handle_new_user() from public, anon, authenticated;
 revoke execute on function public.new_invite_code() from public, anon, authenticated;
+
+-- =====================================================================
+-- 앱(로그인한 사용자)에 필요한 권한을 명시적으로 줍니다.
+-- (최근 Supabase 프로젝트는 새 표에 권한을 자동으로 주지 않을 수 있음)
+-- =====================================================================
+grant usage on schema public to anon, authenticated;
+grant select on public.profiles, public.classes, public.enrollments, public.class_preadds,
+  public.words, public.card_progress to authenticated;
+grant update (name, phone, accent) on public.profiles to authenticated;
+grant update (name, schedule) on public.classes to authenticated;
+grant delete on public.classes, public.class_preadds to authenticated;
+grant insert, update on public.card_progress to authenticated;
+grant execute on function
+  public.digits_only(text), public.is_teacher(), public.is_active_student(), public.teaches_student(uuid),
+  public.owns_class(uuid), public.in_class(uuid), public.teaches_me(uuid),
+  public.create_class(text, text), public.reset_invite_code(uuid), public.request_join(text),
+  public.decide_request(uuid, boolean), public.add_student_direct(uuid, text, text),
+  public.withdraw_student(uuid), public.reenroll_student(uuid, uuid)
+to authenticated;
