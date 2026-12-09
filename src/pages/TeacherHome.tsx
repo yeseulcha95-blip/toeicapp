@@ -1,0 +1,129 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { api } from '../lib/api'
+import { useSession } from '../lib/session'
+import type { ClassRow, Enrollment } from '../lib/types'
+import { Icon, Modal } from '../components/ui'
+import { errMsg } from '../lib/util'
+
+export function TeacherHeader() {
+  const { user } = useSession()
+  return (
+    <header className="t-header">
+      <div className="inner">
+        <Link to="/t" className="brand">
+          <img src="./favicon.svg" alt="" />
+          차력토익 <span className="small muted" style={{ fontWeight: 500 }}>선생님</span>
+        </Link>
+        <div className="grow" />
+        <Link to="/s" className="btn sm">{Icon.book(16)} 단어장 보기</Link>
+        <Link to="/settings" className="btn sm">{user?.name}</Link>
+      </div>
+    </header>
+  )
+}
+
+export function ClassForm({ initial, onSubmit, submitLabel }: { initial?: { name: string; schedule: string }; onSubmit: (name: string, schedule: string) => Promise<void>; submitLabel: string }) {
+  const [name, setName] = useState(initial?.name ?? '')
+  const [schedule, setSchedule] = useState(initial?.schedule ?? '')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!name.trim()) return setErr('반 이름을 입력해 주세요.')
+    setBusy(true)
+    setErr('')
+    try {
+      await onSubmit(name.trim(), schedule.trim())
+    } catch (e) {
+      setErr(errMsg(e))
+      setBusy(false)
+    }
+  }
+  return (
+    <form className="stack" onSubmit={submit}>
+      <div className="field">
+        <label htmlFor="cn">반 이름</label>
+        <input id="cn" className="input" placeholder="예: 토익 750 · 1월반" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+      </div>
+      <div className="field">
+        <label htmlFor="cs">수업 요일·시간 (선택)</label>
+        <input id="cs" className="input" placeholder="예: 월·수·금 19:00" value={schedule} onChange={(e) => setSchedule(e.target.value)} />
+      </div>
+      {err && <div className="error">{err}</div>}
+      <button className="btn primary block" disabled={busy}>{busy ? '저장 중…' : submitLabel}</button>
+    </form>
+  )
+}
+
+export default function TeacherHome() {
+  const nav = useNavigate()
+  const [classes, setClasses] = useState<ClassRow[] | null>(null)
+  const [enrolls, setEnrolls] = useState<Enrollment[]>([])
+  const [creating, setCreating] = useState(false)
+  const [err, setErr] = useState('')
+
+  useEffect(() => {
+    Promise.all([api.listClasses(), api.listTeacherEnrollments()])
+      .then(([c, e]) => {
+        setClasses(c)
+        setEnrolls(e)
+      })
+      .catch((e) => setErr(errMsg(e)))
+  }, [])
+
+  const count = (cid: string, status: Enrollment['status']) => enrolls.filter((e) => e.class_id === cid && e.status === status).length
+
+  return (
+    <>
+      <TeacherHeader />
+      <main className="wide">
+        <div className="between">
+          <div>
+            <div className="small muted">반을 눌러 학생을 관리하세요</div>
+            <h1 style={{ fontSize: 26, fontWeight: 800, marginTop: 4 }}>내 반</h1>
+          </div>
+          <button className="btn primary" onClick={() => setCreating(true)}>{Icon.plus()} 반 만들기</button>
+        </div>
+        {err && <div className="error">{err}</div>}
+        {classes && classes.length === 0 && (
+          <div className="card center stack" style={{ padding: 32 }}>
+            <div className="bold" style={{ fontSize: 17 }}>아직 만든 반이 없어요</div>
+            <p className="small muted">반을 만들면 학생을 초대할 수 있는 6자리 코드가 생겨요.</p>
+            <div><button className="btn primary" onClick={() => setCreating(true)}>첫 반 만들기</button></div>
+          </div>
+        )}
+        <div className="class-grid">
+          {classes?.map((c) => {
+            const pending = count(c.id, 'pending')
+            return (
+              <Link key={c.id} to={`/t/class/${c.id}`} className="class-card">
+                <div className="between">
+                  <span className="name">{c.name}</span>
+                  {pending > 0 && <span className="chip orange">가입 요청 {pending}</span>}
+                </div>
+                <div className="small muted">{c.schedule || '수업 시간 미정'}</div>
+                <div className="stat-row">
+                  <span>재원생 <b>{count(c.id, 'active')}</b></span>
+                  <span>퇴원생 <b>{count(c.id, 'withdrawn')}</b></span>
+                  <span>초대 코드 <b style={{ letterSpacing: 1 }}>{c.invite_code}</b></span>
+                </div>
+              </Link>
+            )
+          })}
+        </div>
+      </main>
+      {creating && (
+        <Modal title="반 만들기" onClose={() => setCreating(false)}>
+          <ClassForm
+            submitLabel="만들기"
+            onSubmit={async (name, schedule) => {
+              const c = await api.createClass(name, schedule)
+              nav(`/t/class/${c.id}`)
+            }}
+          />
+        </Modal>
+      )}
+    </>
+  )
+}

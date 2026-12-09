@@ -1,0 +1,52 @@
+import type { ReactNode } from 'react'
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { SessionProvider, useSession } from './lib/session'
+import { DemoFlag } from './components/ui'
+import Login from './pages/Login'
+import Signup from './pages/Signup'
+import Join from './pages/Join'
+import StudentHome from './pages/StudentHome'
+import DayPage from './pages/DayPage'
+import Flashcards from './pages/Flashcards'
+import Settings from './pages/Settings'
+import TeacherHome from './pages/TeacherHome'
+import TeacherClass from './pages/TeacherClass'
+
+function RequireLogin({ children, role }: { children: ReactNode; role?: 'teacher' }) {
+  const { user, loading } = useSession()
+  const loc = useLocation()
+  if (loading) return <div className="mobile center muted" style={{ paddingTop: 80 }}>불러오는 중…</div>
+  if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />
+  if (role === 'teacher' && user.role !== 'teacher') return <Navigate to="/s" replace />
+  return <>{children}</>
+}
+
+function Home() {
+  const { user, loading } = useSession()
+  if (loading) return null
+  if (!user) return <Navigate to="/login" replace />
+  return <Navigate to={user.role === 'teacher' ? '/t' : '/s'} replace />
+}
+
+export default function App() {
+  return (
+    <SessionProvider>
+      <HashRouter>
+        <DemoFlag />
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
+          <Route path="/join/:code?" element={<Join />} />
+          <Route path="/s" element={<RequireLogin><StudentHome /></RequireLogin>} />
+          <Route path="/s/day/:day" element={<RequireLogin><DayPage /></RequireLogin>} />
+          <Route path="/s/day/:day/cards" element={<RequireLogin><Flashcards /></RequireLogin>} />
+          <Route path="/settings" element={<RequireLogin><Settings /></RequireLogin>} />
+          <Route path="/t" element={<RequireLogin role="teacher"><TeacherHome /></RequireLogin>} />
+          <Route path="/t/class/:id" element={<RequireLogin role="teacher"><TeacherClass /></RequireLogin>} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </HashRouter>
+    </SessionProvider>
+  )
+}

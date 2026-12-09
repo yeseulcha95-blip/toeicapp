@@ -1,0 +1,162 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { api } from '../lib/api'
+import { useSession } from '../lib/session'
+import type { Enrollment, Progress, Word } from '../lib/types'
+import { Bar, Icon } from '../components/ui'
+import { JoinForm } from './Join'
+import { errMsg } from '../lib/util'
+
+export function lastDay(): number | null {
+  let v = 0
+  try {
+    v = Number(localStorage.getItem('lastDay'))
+  } catch {
+    /* 무시 */
+  }
+  return v > 0 ? v : null
+}
+
+export default function StudentHome() {
+  const { user } = useSession()
+  const nav = useNavigate()
+  const [enrolls, setEnrolls] = useState<Enrollment[] | null>(null)
+  const [words, setWords] = useState<Word[]>([])
+  const [progress, setProgress] = useState<Progress[]>([])
+  const [err, setErr] = useState('')
+  const [tick, setTick] = useState(0)
+
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      try {
+        const [e, w, p] = await Promise.all([api.myEnrollments(), api.listWords(), api.myProgress()])
+        if (!alive) return
+        setEnrolls(e)
+        setWords(w)
+        setProgress(p)
+      } catch (e) {
+        setErr(errMsg(e))
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [tick])
+
+  const days = useMemo(() => {
+    const known = new Set(progress.filter((p) => p.status === 'known').map((p) => p.word_id))
+    const m = new Map<number, { total: number; known: number }>()
+    for (const w of words) {
+      const d = m.get(w.day) ?? { total: 0, known: 0 }
+      d.total++
+      if (known.has(w.id)) d.known++
+      m.set(w.day, d)
+    }
+    return [...m.entries()].sort((a, b) => a[0] - b[0])
+  }, [words, progress])
+
+  const isTeacher = user?.role === 'teacher'
+  const active = enrolls?.filter((e) => e.status === 'active') ?? []
+  const pending = enrolls?.filter((e) => e.status === 'pending') ?? []
+  const canStudy = isTeacher || active.length > 0
+  const totalKnown = days.reduce((s, [, d]) => s + d.known, 0)
+  const cont = lastDay() ?? 1
+  const contStat = days.find(([d]) => d === cont)?.[1]
+  const today = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' })
+
+  return (
+    <div className="mobile">
+      <div className="between">
+        <div>
+          <div className="small muted">{today}</div>
+          <div style={{ fontSize: 20, fontWeight: 800 }}>안녕하세요, {user?.name}님</div>
+        </div>
+        <div className="row">
+          {isTeacher && <Link to="/t" className="btn sm">선생님 화면</Link>}
+          <button className="icon-btn" aria-label="마이페이지" style={{ border: '1px solid var(--line)', background: '#fff' }} onClick={() => nav('/settings')}>
+            {Icon.user()}
+          </button>
+        </div>
+      </div>
+
+      {err && <div className="error">{err}</div>}
+      {!enrolls && !err && <div className="muted center">불러오는 중…</div>}
+
+      {enrolls && !isTeacher && (
+        <>
+          {active.map((e) => (
+            <div key={e.id} className="card tight between">
+              <div>
+                <div className="tiny muted">내 반</div>
+                <div className="bold">{e.class?.name}</div>
+              </div>
+              {e.class?.schedule && <span className="chip indigo">{e.class.schedule}</span>}
+            </div>
+          ))}
+          {pending.map((e) => (
+            <div key={e.id} className="notice">
+              <b>{e.class?.name ?? '반'}</b> 에 가입 요청을 보냈어요. 선생님이 승인하면 단어 학습이 열려요.
+              <div className="mt8">
+                <button className="btn sm" onClick={() => setTick((t) => t + 1)}>승인됐는지 확인</button>
+              </div>
+            </div>
+          ))}
+          {active.length === 0 && pending.length === 0 && (
+            <div className="card stack">
+              <div className="bold" style={{ fontSize: 17 }}>반에 가입해 주세요</div>
+              <p className="small muted" style={{ lineHeight: 1.5 }}>선생님께 받은 6자리 초대 코드를 입력하면 가입 요청이 가요. 승인되면 단어 학습을 시작할 수 있어요.</p>
+              <JoinForm onDone={() => setTick((t) => t + 1)} />
+            </div>
+          )}
+        </>
+      )}
+
+      {enrolls && canStudy && days.length > 0 && (
+        <>
+          <div className="card stack">
+            <div className="between">
+              <span className="small bold" style={{ color: 'var(--indigo)' }}>이어서 학습</span>
+              <span className="tiny muted">누적 외운 단어 {totalKnown}개</span>
+            </div>
+            <div style={{ fontSize: 26, fontWeight: 800 }}>Day {cont}</div>
+            {contStat && (
+              <>
+                <div className="between small muted">
+                  <span>{contStat.known} / {contStat.total} 단어</span>
+                  <span>{Math.round((contStat.known / contStat.total) * 100)}%</span>
+                </div>
+                <Bar value={(contStat.known / contStat.total) * 100} />
+              </>
+            )}
+            <Link to={`/s/day/${cont}/cards`} className="btn dark block">암기카드 이어서 하기</Link>
+          </div>
+
+          <div className="between">
+            <h2 style={{ fontSize: 17, fontWeight: 800 }}>단어장</h2>
+            <span className="tiny muted">Day를 눌러 단어를 확인하세요</span>
+          </div>
+          {api.mode === 'demo' && <p className="tiny muted">체험 모드에는 Day 1만 들어 있어요. 서버를 연결하면 Day 1~20 전체(1,612단어)가 보여요.</p>}
+          <div className="day-grid">
+            {days.map(([d, s]) => {
+              const pct = Math.round((s.known / s.total) * 100)
+              return (
+                <Link key={d} to={`/s/day/${d}`} className={`day-tile ${pct === 100 ? 'done' : ''}`}>
+                  <div className="between">
+                    <span className="n">Day {d}</span>
+                    {pct === 100 && <span className="chip indigo">완료</span>}
+                  </div>
+                  <span className="tiny muted">{s.known} / {s.total} 외움</span>
+                  <Bar value={pct} thin />
+                </Link>
+              )
+            })}
+          </div>
+        </>
+      )}
+      {enrolls && canStudy && days.length === 0 && (
+        <div className="notice">단어장이 아직 비어 있어요. 선생님이 단어 데이터를 올리면 여기에 나타나요.</div>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,205 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { Api, ClassRow, Enrollment, Preadd, Profile, Progress, Word } from './types'
+import { usernameToEmail } from './util'
+
+function friendly(message: string): string {
+  if (/Invalid login credentials/i.test(message)) return '아이디 또는 비밀번호가 맞지 않아요.'
+  if (/already registered|already exists|duplicate key.*username/i.test(message)) return '이미 사용 중인 아이디예요.'
+  if (/Password should be at least/i.test(message)) return '비밀번호는 6자 이상으로 정해 주세요.'
+  if (/Email not confirmed/i.test(message))
+    return '이메일 인증이 켜져 있어요. Supabase 설정에서 "Confirm email"을 꺼 주세요.'
+  if (/Failed to fetch|NetworkError/i.test(message)) return '인터넷 연결을 확인해 주세요.'
+  return message
+}
+
+function check<T>(res: { data: T; error: { message: string } | null }): T {
+  if (res.error) throw new Error(friendly(res.error.message))
+  return res.data
+}
+
+async function fetchAll<T>(build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) {
+  const page = 1000
+  const all: T[] = []
+  for (let from = 0; ; from += page) {
+    const rows = check(await build(from, from + page - 1)) ?? []
+    all.push(...rows)
+    if (rows.length < page) return all
+  }
+}
+
+export function createSupabaseApi(url: string, key: string): Api {
+  const sb: SupabaseClient = createClient(url, key, { auth: { persistSession: true } })
+  let wordsCache: Word[] | null = null
+
+  async function uid(): Promise<string> {
+    const { data } = await sb.auth.getSession()
+    const id = data.session?.user.id
+    if (!id) throw new Error('다시 로그인해 주세요.')
+    return id
+  }
+
+  async function loadProfile(id: string): Promise<Profile> {
+    return check(await sb.from('profiles').select('*').eq('id', id).single()) as Profile
+  }
+
+  const api: Api = {
+    mode: 'supabase',
+
+    async currentUser() {
+      const { data } = await sb.auth.getSession()
+      if (!data.session) return null
+      try {
+        return await loadProfile(data.session.user.id)
+      } catch {
+        return null
+      }
+    },
+
+    async signUp({ username, password, name, phone }) {
+      const res = await sb.auth.signUp({
+        email: usernameToEmail(username),
+        password,
+        options: { data: { username, name, phone } },
+      })
+      if (res.error) throw new Error(friendly(res.error.message))
+      if (!res.data.session) {
+        throw new Error('가입은 됐지만 바로 로그인되지 않았어요. Supabase에서 "Confirm email"을 꺼 주세요.')
+      }
+      return loadProfile(res.data.session.user.id)
+    },
+
+    async signIn(username, password) {
+      const res = await sb.auth.signInWithPassword({ email: usernameToEmail(username), password })
+      if (res.error) throw new Error(friendly(res.error.message))
+      return loadProfile(res.data.user.id)
+    },
+
+    async signOut() {
+      wordsCache = null
+      await sb.auth.signOut()
+    },
+
+    async updateMe(patch) {
+      check(await sb.from('profiles').update(patch).eq('id', await uid()))
+    },
+
+    async listClasses() {
+      const id = await uid()
+      return check(
+        await sb.from('classes').select('*').eq('teacher_id', id).order('created_at', { ascending: true }),
+      ) as ClassRow[]
+    },
+
+    async createClass(name, schedule) {
+      return check(await sb.rpc('create_class', { p_name: name, p_schedule: schedule })) as ClassRow
+    },
+
+    async updateClass(id, name, schedule) {
+      check(await sb.from('classes').update({ name, schedule }).eq('id', id))
+    },
+
+    async deleteClass(id) {
+      check(await sb.from('classes').delete().eq('id', id))
+    },
+
+    async resetInviteCode(id) {
+      return check(await sb.rpc('reset_invite_code', { p_class: id })) as string
+    },
+
+    async listTeacherEnrollments() {
+      const id = await uid()
+      const rows = check(
+        await sb
+          .from('enrollments')
+          .select('*, student:profiles!enrollments_student_id_fkey(*), class:classes!inner(*)')
+          .eq('class.teacher_id', id)
+          .order('requested_at', { ascending: true }),
+      )
+      return rows as unknown as Enrollment[]
+    },
+
+    async listPreadds(classId) {
+      return check(
+        await sb.from('class_preadds').select('*').eq('class_id', classId).order('created_at'),
+      ) as Preadd[]
+    },
+
+    async addStudentDirect(classId, name, phone) {
+      return check(
+        await sb.rpc('add_student_direct', { p_class: classId, p_name: name, p_phone: phone }),
+      ) as 'enrolled' | 'waiting'
+    },
+
+    async deletePreadd(id) {
+      check(await sb.from('class_preadds').delete().eq('id', id))
+    },
+
+    async decideRequest(enrollmentId, approve) {
+      check(await sb.rpc('decide_request', { p_enrollment: enrollmentId, p_approve: approve }))
+    },
+
+    async withdraw(enrollmentId) {
+      check(await sb.rpc('withdraw_student', { p_enrollment: enrollmentId }))
+    },
+
+    async reenroll(classId, studentId) {
+      check(await sb.rpc('reenroll_student', { p_class: classId, p_student: studentId }))
+    },
+
+    async knownCounts(studentIds) {
+      if (studentIds.length === 0) return {}
+      const rows = await fetchAll<{ student_id: string }>((from, to) =>
+        sb
+          .from('card_progress')
+          .select('student_id')
+          .in('student_id', studentIds)
+          .eq('status', 'known')
+          .range(from, to),
+      )
+      const out: Record<string, number> = {}
+      for (const r of rows) out[r.student_id] = (out[r.student_id] ?? 0) + 1
+      return out
+    },
+
+    async myEnrollments() {
+      const id = await uid()
+      return check(
+        await sb
+          .from('enrollments')
+          .select('*, class:classes(*)')
+          .eq('student_id', id)
+          .order('requested_at', { ascending: false }),
+      ) as unknown as Enrollment[]
+    },
+
+    async requestJoin(code) {
+      return check(await sb.rpc('request_join', { p_code: code })) as string
+    },
+
+    async listWords() {
+      if (wordsCache) return wordsCache
+      const rows = await fetchAll<Word>((from, to) =>
+        sb.from('words').select('*').order('day').order('no').range(from, to),
+      )
+      wordsCache = rows
+      return rows
+    },
+
+    async myProgress() {
+      const id = await uid()
+      return fetchAll<Progress>((from, to) =>
+        sb.from('card_progress').select('word_id, status, starred').eq('student_id', id).range(from, to),
+      )
+    },
+
+    async saveProgress(wordId, patch) {
+      const id = await uid()
+      check(
+        await sb
+          .from('card_progress')
+          .upsert({ student_id: id, word_id: wordId, ...patch, updated_at: new Date().toISOString() }),
+      )
+    },
+  }
+  return api
+}
