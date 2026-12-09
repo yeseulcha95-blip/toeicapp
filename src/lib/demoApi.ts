@@ -576,11 +576,12 @@ export function createDemoApi(): Api {
       const out = (db.presence ?? [])
         .filter((p) => Date.now() - p.last_seen < 90000 && (p.student_id === id || mates.has(p.student_id)))
         .map((p) => ({ student_id: p.student_id, name: name(p.student_id), started_at: p.started_at, me: p.student_id === id }))
-      // 체험 모드: 같은 반 친구 한 명이 공부 중인 것처럼 보여줌
-      if (mates.has('s-haneul') && id !== 's-haneul') {
+            // 체험 모드: 같은 반 친구들이 공부 중인 것처럼 보여줌
+      for (const [sid, min] of [['s-haneul', 25], ['s-seojun', 52]] as const) {
+        if (!mates.has(sid) || id === sid) continue
         const t = new Date()
-        t.setMinutes(t.getMinutes() - (25 + (t.getMinutes() % 10)))
-        out.push({ student_id: 's-haneul', name: name('s-haneul'), started_at: t.toISOString(), me: false })
+        t.setMinutes(t.getMinutes() - (min + (t.getMinutes() % 10)))
+        out.push({ student_id: sid, name: name(sid), started_at: t.toISOString(), me: false })
       }
       return out
     },

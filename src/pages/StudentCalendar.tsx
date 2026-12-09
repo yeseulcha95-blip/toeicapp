@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
+import { useSession } from '../lib/session'
 import type { Attempt, PlannerItem, StudySession, TimerLog } from '../lib/types'
 import { BackButton, Icon } from '../components/ui'
 import { addDays, errMsg, hm, kstDate, monthRange, streak } from '../lib/util'
@@ -16,6 +17,7 @@ function shiftMonth(ym: string, n: number) {
 /** 출석·공부 시간·플래너를 한 달 달력으로 보여주고, 날짜를 누르면 그날 기록과 할 일을 보여줘요. */
 export default function StudentCalendar() {
   const today = kstDate()
+  const preview = useSession().user?.role === 'teacher'
   const [ym, setYm] = useState(today.slice(0, 7))
   const [sel, setSel] = useState(today)
   const [att, setAtt] = useState<string[]>([])
@@ -65,6 +67,7 @@ export default function StudentCalendar() {
   const selAttempts = attempts.filter((a) => kstDate(a.submitted_at) === sel)
 
   async function add() {
+    if (preview) return setErr('미리보기에서는 할 일이 저장되지 않아요.')
     if (!text.trim()) return
     setBusy(true)
     setErr('')

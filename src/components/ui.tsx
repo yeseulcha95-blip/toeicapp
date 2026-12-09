@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useSession } from '../lib/session'
 import type { Accent } from '../lib/types'
 import { ACCENTS, hasVoice, speak, speakAll, speakableWord, stopSpeaking } from '../lib/speech'
 import { api } from '../lib/api'
@@ -101,6 +102,19 @@ export function AccentButtons({ text, main, compact }: { text: string; main: Acc
           {a.label}
         </button>
       ))}
+    </div>
+  )
+}
+
+/** 선생님이 학생 화면을 볼 때 맨 위에 뜨는 띠 */
+export function PreviewBar() {
+  const { user } = useSession()
+  const loc = useLocation()
+  if (user?.role !== 'teacher' || !loc.pathname.startsWith('/s')) return null
+  return (
+    <div className="preview-bar no-print">
+      <span>학생 화면 미리보기 중 · 출석·할 일·타이머는 기록되지 않아요</span>
+      <Link to="/t" className="btn sm">선생님 화면으로 돌아가기</Link>
     </div>
   )
 }

@@ -21,7 +21,7 @@ export function TeacherHeader() {
           <NavLink to="/t/bank">문제 은행</NavLink>
         </nav>
         <div className="grow" />
-        <Link to="/s" className="btn sm">{Icon.book(16)} 단어장 보기</Link>
+        <Link to="/s" className="btn sm">{Icon.book(16)} 학생 화면으로 보기</Link>
         <Link to="/settings" className="btn sm">{user?.name}</Link>
       </div>
     </header>

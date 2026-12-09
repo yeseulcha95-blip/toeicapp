@@ -51,6 +51,8 @@ export default function StudentHome() {
           if (!alive) return
           setAtt(at)
           setTodaySec(logs.reduce((s2, l) => s2 + l.seconds, 0))
+        } else {
+          setAtt([]) // 선생님 미리보기: 빈 출석 카드
         }
       } catch (e) {
         setErr(errMsg(e))
@@ -85,6 +87,7 @@ export default function StudentHome() {
   const attended = !!att?.includes(todayKst)
 
   async function checkIn() {
+    if (isTeacher) return setErr('미리보기에서는 출석이 기록되지 않아요. 학생 계정에서는 이 버튼으로 출석해요.')
     setChecking(true)
     setErr('')
     try {
@@ -105,7 +108,6 @@ export default function StudentHome() {
           <div style={{ fontSize: 20, fontWeight: 800 }}>안녕하세요, {user?.name}님</div>
         </div>
         <div className="row">
-          {isTeacher && <Link to="/t" className="btn sm">선생님 화면</Link>}
           <button className="icon-btn" aria-label="마이페이지" style={{ border: '1px solid var(--line)', background: '#fff' }} onClick={() => nav('/settings')}>
             {Icon.user()}
           </button>
@@ -146,7 +148,7 @@ export default function StudentHome() {
 
       {enrolls && canStudy && days.length > 0 && (
         <>
-          {!isTeacher && att && (
+          {att && (
             <>
               <div className="card attend-card">
                 <div className="grow">

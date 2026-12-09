@@ -253,3 +253,5 @@ table.list.compact td, table.list.compact th { padding: 8px 10px; }
   .report .card, .report .stat { break-inside: avoid; border-color: #ccc; }
   main.wide { padding: 0; max-width: none; }
 }
+.preview-bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; background: var(--navy); color: #fff; font-size: 13px; font-weight: 700; }
+.preview-bar .btn { background: #fff; color: var(--navy); border-color: #fff; }

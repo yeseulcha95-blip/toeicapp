@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { SessionProvider, useSession } from './lib/session'
-import { DemoFlag } from './components/ui'
+import { DemoFlag, PreviewBar } from './components/ui'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
 import Join from './pages/Join'
@@ -42,6 +42,7 @@ export default function App() {
     <SessionProvider>
       <HashRouter>
         <DemoFlag />
+        <PreviewBar />
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />

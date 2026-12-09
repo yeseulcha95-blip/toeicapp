@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
+import { useSession } from '../lib/session'
 import type { Presence } from '../lib/types'
 import { BackButton } from '../components/ui'
 import { errMsg, hm, kstDate } from '../lib/util'
@@ -48,6 +49,7 @@ export default function StudyTimer() {
   const [err, setErr] = useState('')
   const [saved, setSaved] = useState('')
   const running = !!st?.runningSince
+  const preview = useSession().user?.role === 'teacher'
   const stRef = useRef(st)
   stRef.current = st
 
@@ -122,7 +124,9 @@ export default function StudyTimer() {
     const sec = elapsed(st)
     setErr('')
     try {
-      if (sec >= 60) {
+      if (preview) {
+        setSaved('미리보기라 공부 시간은 기록되지 않아요.')
+      } else if (sec >= 60) {
         await api.saveTimer(st.startedAt, sec)
         setSaved(`${hm(sec)} 공부를 기록했어요.`)
       } else {
