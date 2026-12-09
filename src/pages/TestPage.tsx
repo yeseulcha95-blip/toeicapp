@@ -5,7 +5,8 @@ import { useSession } from '../lib/session'
 import type { Word } from '../lib/types'
 import { BackButton, Icon, useToast } from '../components/ui'
 import { speak, speakableWord, stopSpeaking } from '../lib/speech'
-import { errMsg, posLabel } from '../lib/util'
+import { errMsg } from '../lib/util'
+import { PosMeaning } from '../components/Pos'
 import { buildDeck, dayHome, dayNumber, dayTitle, formatSeconds, makeChoices, parseDayKey, shortMeaning, shuffle } from '../lib/study'
 
 const PER_QUESTION = 10 // 문항당 제한 시간(초)
@@ -151,7 +152,7 @@ export default function TestPage() {
                 <div key={x.word.id} className="word-item">
                   <div className="grow">
                     <div className="w">{x.word.word}</div>
-                    <div className="m">{posLabel(x.word.pos)} {x.word.meaning}</div>
+                    <div className="m"><PosMeaning pos={x.word.pos} meaning={x.word.meaning} /></div>
                     <div className="tiny" style={{ color: 'var(--orange)' }}>내 답: {mine ? shortMeaning(mine) : '시간 초과'}</div>
                   </div>
                   <button className="icon-btn" aria-label={`${x.word.word} 발음 듣기`} style={{ color: 'var(--indigo)' }} onClick={() => speak(speakableWord(x.word.word), accent)}>

@@ -37,7 +37,6 @@ export default function TeacherBank() {
   const [kind, setKind] = useState<'all' | QKind>('all')
   const [day, setDay] = useState<number | 0>(0)
   const [onlyUnreviewed, setOnlyUnreviewed] = useState(false)
-  const [level, setLevel] = useState(0)
   const [editing, setEditing] = useState<Question | 'new' | null>(null)
   const [pasting, setPasting] = useState(false)
   const [err, setErr] = useState('')
@@ -55,7 +54,7 @@ export default function TeacherBank() {
 
   const wordMap = useMemo(() => new Map(words.map((w) => [w.id, w])), [words])
   const days = useMemo(() => [...new Set((qs ?? []).map((q) => q.day).filter((d): d is number => !!d))].sort((a, b) => a - b), [qs])
-  const shown = (qs ?? []).filter((q) => q.kind !== 'meaning' && (kind === 'all' || q.kind === kind) && (!day || q.day === day) && (!onlyUnreviewed || !q.reviewed) && (!level || q.difficulty === level))
+  const shown = (qs ?? []).filter((q) => q.kind !== 'meaning' && (kind === 'all' || q.kind === kind) && (!day || q.day === day) && (!onlyUnreviewed || !q.reviewed))
   const unreviewed = (qs ?? []).filter((q) => q.kind !== 'meaning' && !q.reviewed).length
 
   return (
@@ -90,10 +89,6 @@ export default function TeacherBank() {
           <select className="input" style={{ width: 130, height: 44 }} value={day} onChange={(e) => setDay(Number(e.target.value))} aria-label="Day">
             <option value={0}>모든 Day</option>
             {days.map((d) => <option key={d} value={d}>Day {d}</option>)}
-          </select>
-          <select className="input" style={{ width: 120, height: 44 }} value={level} onChange={(e) => setLevel(Number(e.target.value))} aria-label="난이도">
-            <option value={0}>모든 난이도</option>
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>난이도 {n}</option>)}
           </select>
           <label className="check"><input type="checkbox" checked={onlyUnreviewed} onChange={(e) => setOnlyUnreviewed(e.target.checked)} /> 검수 전만</label>
           <span className="small muted">{shown.length}문제</span>
@@ -164,7 +159,7 @@ function PasteModal({ words, onClose, onDone }: { words: Word[]; onClose: () => 
       <p className="small muted" style={{ lineHeight: 1.6 }}>
         엑셀에서 한 줄에 한 문제씩 아래 순서로 칸을 만들어 복사해 붙여 넣으세요. 정답을 맨 앞에 쓰면 보기 순서는 앱이 섞어요.
         <br />
-        <b>유형</b>(어휘/품사) · <b>단어</b> · <b>문장</b>(빈칸은 -------) · <b>정답|오답|오답|오답</b> · <b>해설</b> · <b>난이도</b>(1~10, 선택)
+        <b>유형</b>(어휘/품사) · <b>단어</b> · <b>문장</b>(빈칸은 -------) · <b>정답|오답|오답|오답</b> · <b>해설</b>
       </p>
       <textarea className="input" rows={8} style={{ height: 'auto', padding: 12, fontSize: 13 }} value={text} onChange={(e) => setText(e.target.value)} placeholder={'어휘\tnegotiate\tWe need to ------- the terms before Friday.\tnegotiate|occupy|postpone|inspect\t계약 조건을 협상하다'} />
       <div className="small">

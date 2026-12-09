@@ -5,7 +5,8 @@ import { useSession } from '../lib/session'
 import type { Word } from '../lib/types'
 import { BackButton, Bar, Icon, useToast } from '../components/ui'
 import { speak, speakableWord, stopSpeaking } from '../lib/speech'
-import { errMsg, posLabel } from '../lib/util'
+import { errMsg } from '../lib/util'
+import { PosMeaning } from '../components/Pos'
 import { buildDeck, dayHome, dayNumber, dayTitle, formatSeconds, makeChoices, parseDayKey, shortMeaning, shuffle } from '../lib/study'
 
 type Kind = 'meaning' | 'listen'
@@ -164,7 +165,7 @@ export default function Recall() {
               <div key={w.id} className="word-item">
                 <div className="grow">
                   <div className="w">{w.word}</div>
-                  <div className="m">{posLabel(w.pos)} {w.meaning}</div>
+                  <div className="m"><PosMeaning pos={w.pos} meaning={w.meaning} /></div>
                 </div>
                 <span className="chip orange">{wrong.get(w.id)}번</span>
               </div>
@@ -192,7 +193,7 @@ export default function Recall() {
         <div className="card stack center" style={{ minHeight: 300, justifyContent: 'center', borderColor: 'var(--orange)' }}>
           <span className="chip orange" style={{ alignSelf: 'center' }}>정답 확인</span>
           <div style={{ fontSize: 34, fontWeight: 800 }}>{reveal.word}</div>
-          <div style={{ fontSize: 18, fontWeight: 700 }}>{posLabel(reveal.pos)} {reveal.meaning}</div>
+          <div style={{ fontSize: 18, fontWeight: 700 }}><PosMeaning pos={reveal.pos} meaning={reveal.meaning} /></div>
           <div className="small muted">이 단어는 뒤에서 다시 나와요</div>
         </div>
       ) : (

@@ -5,7 +5,8 @@ import { useSession } from '../lib/session'
 import type { Progress, Word } from '../lib/types'
 import { AccentButtons, BackButton, Bar, Icon, useToast } from '../components/ui'
 import { speak, speakableWord, stopSpeaking } from '../lib/speech'
-import { errMsg, posLabel } from '../lib/util'
+import { errMsg } from '../lib/util'
+import { PosBadge } from '../components/Pos'
 import { buildDeck, dayHome, dayTitle, parseDayKey } from '../lib/study'
 
 type Mark = 'known' | 'unknown'
@@ -243,12 +244,12 @@ export default function Flashcards() {
                 </div>
                 <div style={{ height: 1, background: 'var(--line)' }} />
                 <div className="meaning-row">
-                  <span className="chip">{posLabel(card.pos)}</span>
+                  <PosBadge pos={card.pos} />
                   <span className="mean">{card.meaning}</span>
                 </div>
                 {card.pos2 && (
                   <div className="meaning-row">
-                    <span className="chip">{posLabel(card.pos2)}</span>
+                    <PosBadge pos={card.pos2} />
                     <span className="mean">{card.meaning2}</span>
                   </div>
                 )}

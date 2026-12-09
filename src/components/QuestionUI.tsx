@@ -28,7 +28,6 @@ export function QuestionCard({ q, n, actions, words }: { q: Question; n?: number
           <span className={`chip ${q.kind === 'meaning' ? '' : 'indigo'}`}>{KIND_LABEL[q.kind]}</span>
           {q.day ? <span className="tiny muted">Day {q.day}</span> : null}
           {w && <span className="tiny muted">· {w.word}</span>}
-          {q.difficulty ? <span className="chip">난이도 {q.difficulty}</span> : null}
           {!q.reviewed && <span className="chip orange">검수 전</span>}
         </div>
         <div className="row">{actions}</div>
@@ -42,7 +41,6 @@ export function QuestionCard({ q, n, actions, words }: { q: Question; n?: number
         ))}
       </div>
       {q.explanation && <div className="tiny muted" style={{ lineHeight: 1.5 }}>해설: {q.explanation}</div>}
-      {q.source && <div className="tiny muted">참고: {q.source}</div>}
     </div>
   )
 }
@@ -92,13 +90,6 @@ export function QuestionForm({ initial, words, onSave }: { initial?: Partial<New
         <div className="field" style={{ width: 90 }}>
           <label htmlFor="qd">Day</label>
           <input id="qd" className="input" inputMode="numeric" value={q.day ?? ''} onChange={(e) => set('day', Number(e.target.value) || null)} />
-        </div>
-        <div className="field" style={{ width: 110 }}>
-          <label htmlFor="qv">난이도</label>
-          <select id="qv" className="input" value={q.difficulty ?? ''} onChange={(e) => set('difficulty', e.target.value ? Number(e.target.value) : null)}>
-            <option value="">-</option>
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
         </div>
         <div className="field grow">
           <label htmlFor="qw">관련 단어</label>

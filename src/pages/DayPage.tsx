@@ -6,7 +6,8 @@ import type { Progress, StudySession, Word } from '../lib/types'
 import { buildDeck, dayTitle, parseDayKey } from '../lib/study'
 import { BackButton, Bar, Icon } from '../components/ui'
 import { speak, speakableWord, stopSpeaking } from '../lib/speech'
-import { errMsg, posLabel, shortDate } from '../lib/util'
+import { PosMeaning } from '../components/Pos'
+import { errMsg, shortDate } from '../lib/util'
 
 type Filter = 'all' | 'unknown' | 'starred'
 
@@ -129,8 +130,7 @@ export default function DayPage() {
                       {p?.starred && <span style={{ color: 'var(--orange)' }}>{Icon.star(14, true)}</span>}
                     </div>
                     <div className="m">
-                      {posLabel(w.pos)} {w.meaning}
-                      {w.pos2 && ` · ${posLabel(w.pos2)} ${w.meaning2}`}
+                      <PosMeaning pos={w.pos} meaning={w.meaning} pos2={w.pos2} meaning2={w.meaning2} />
                     </div>
                   </div>
                   {isWrong && (
