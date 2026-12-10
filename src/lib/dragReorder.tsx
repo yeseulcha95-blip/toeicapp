@@ -8,10 +8,19 @@ import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 
 export function useDragReorder<T>(group: string, list: T[] | null, setList: (l: T[]) => void, idOf: (t: T) => string, onDone: (ids: string[]) => void | Promise<void>) {
   const [dragId, setDragId] = useState<string | null>(null)
   const before = useRef('')
+  // 끄는 동안 마우스(손가락)를 따라다니는 반투명 복사본
+  const ghost = useRef<{ el: HTMLElement; dx: number; dy: number } | null>(null)
+  const dropGhost = () => {
+    ghost.current?.el.remove()
+    ghost.current = null
+    document.body.classList.remove('dnd-active')
+  }
+  useEffect(() => dropGhost, [])
   const live = useRef(list)
   live.current = list
   const endRef = useRef<() => void>(() => {})
   endRef.current = () => {
+    dropGhost()
     if (!dragId) return
     setDragId(null)
     const ids = (live.current ?? []).map(idOf)
@@ -36,6 +45,8 @@ export function useDragReorder<T>(group: string, list: T[] | null, setList: (l: 
   const moveRef = useRef<(e: { clientX: number; clientY: number }) => void>(() => {})
   moveRef.current = move
   function move(e: { clientX: number; clientY: number }) {
+    const g0 = ghost.current
+    if (g0) g0.el.style.transform = `translate(${e.clientX - g0.dx}px, ${e.clientY - g0.dy}px)`
     const cur = live.current
     if (!dragId || !cur) return
     const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-dnd]') as HTMLElement | null
@@ -60,6 +71,22 @@ export function useDragReorder<T>(group: string, list: T[] | null, setList: (l: 
       e.stopPropagation()
       ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
       before.current = (live.current ?? []).map(idOf).join()
+      const row = (e.currentTarget as HTMLElement).closest('[data-dnd]') as HTMLElement | null
+      if (row) {
+        dropGhost()
+        const r = row.getBoundingClientRect()
+        const el = row.cloneNode(true) as HTMLElement
+        el.removeAttribute('data-dnd')
+        el.classList.remove('dragging')
+        el.classList.add('drag-ghost')
+        Object.assign(el.style, { position: 'fixed', left: '0px', top: '0px', width: `${r.width}px`, height: `${r.height}px`, margin: '0', pointerEvents: 'none', zIndex: '1000' })
+        const dx = e.clientX - r.left
+        const dy = e.clientY - r.top
+        el.style.transform = `translate(${r.left}px, ${r.top}px)`
+        document.body.appendChild(el)
+        document.body.classList.add('dnd-active')
+        ghost.current = { el, dx, dy }
+      }
       setDragId(id)
     },
     onPointerUp: () => endRef.current(),
