@@ -34,7 +34,7 @@ export function JoinForm({ initial = '', onDone }: { initial?: string; onDone: (
         onChange={(e) => setCode(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase())}
       />
       {err && <div className="error">{err}</div>}
-      <button className="btn primary block" disabled={busy}>{busy ? '보내는 중…' : '가입 요청 보내기'}</button>
+      <button className="btn primary block" disabled={busy}>{busy ? '가입하는 중…' : '반 가입하기'}</button>
     </form>
   )
 }
@@ -67,7 +67,9 @@ export default function Join() {
           <div className="notice">
             {done === 'active'
               ? '이미 이 반의 재원생이에요. 바로 학습할 수 있어요.'
-              : '가입 요청을 보냈어요. 선생님이 승인하면 단어 학습을 시작할 수 있어요.'}
+              : done === 'pending'
+                ? '가입 요청을 보냈어요. 선생님이 승인하면 단어 학습을 시작할 수 있어요.'
+                : '반에 가입했어요! 바로 단어 학습을 시작할 수 있어요.'}
           </div>
           <button className="btn primary block" onClick={() => nav('/s', { replace: true })}>홈으로</button>
         </div>

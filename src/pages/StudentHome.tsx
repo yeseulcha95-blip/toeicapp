@@ -205,7 +205,7 @@ export default function StudentHome() {
           )}
           {pending.map((e) => (
             <div key={e.id} className="notice">
-              <b>{e.class?.name ?? '반'}</b> 에 가입 요청을 보냈어요. 선생님이 승인하면 단어 학습이 열려요.
+              <b>{e.class?.name ?? '반'}</b> 에 가입 요청을 보냈어요. 선생님이 승인하거나, 초대 코드를 다시 입력하면 바로 가입돼요.
               <div className="mt8">
                 <button className="btn sm" onClick={() => setTick((t) => t + 1)}>승인됐는지 확인</button>
               </div>
@@ -214,7 +214,7 @@ export default function StudentHome() {
           {active.length === 0 && pending.length === 0 && (
             <div className="card stack">
               <div className="bold" style={{ fontSize: 17 }}>반에 가입해 주세요</div>
-              <p className="small muted" style={{ lineHeight: 1.5 }}>선생님께 받은 6자리 초대 코드를 입력하면 가입 요청이 가요. 승인되면 단어 학습을 시작할 수 있어요.</p>
+              <p className="small muted" style={{ lineHeight: 1.5 }}>선생님께 받은 6자리 초대 코드를 입력하면 바로 반에 가입돼요.</p>
               <JoinForm onDone={() => setTick((t) => t + 1)} />
             </div>
           )}

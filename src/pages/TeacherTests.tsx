@@ -4,7 +4,7 @@ import { api } from '../lib/api'
 import type { ClassRow, Question, Test, TestFolder, Word } from '../lib/types'
 import { Icon, Modal, useToast } from '../components/ui'
 import { TeacherHeader } from './TeacherHome'
-import { errMsg, shortDate } from '../lib/util'
+import { errMsg, shortDate, classLabel } from '../lib/util'
 import { makeMeaningQuestion, shuffle } from '../lib/study'
 
 export function testState(t: Test) {
@@ -44,7 +44,7 @@ export default function TeacherTests() {
     load()
   }, [load])
 
-  const className = (id: string) => classes.find((c) => c.id === id)?.name ?? '(삭제된 반)'
+  const className = (id: string) => classLabel(classes.find((c) => c.id === id))
   const inView = (t: Test) =>
     view.kind === 'all' ? true
       : view.kind === 'unassigned' ? !(t.class_ids ?? []).length
@@ -93,10 +93,10 @@ export default function TeacherTests() {
     }
   }
 
-  const SideItem = ({ v, icon, label }: { v: View; icon: string; label: string }) => (
+  const SideItem = ({ v, icon, label, sub }: { v: View; icon: string; label: string; sub?: string }) => (
     <button className={`side-item ${same(view, v) ? 'on' : ''}`} onClick={() => go(v)}>
       <span aria-hidden="true">{icon}</span>
-      <span className="grow ellipsis">{label}</span>
+      <span className="grow ellipsis">{label}{sub ? <span className="side-sub">{sub}</span> : null}</span>
       <span className="tiny muted">{count(v)}</span>
     </button>
   )
@@ -122,7 +122,7 @@ export default function TeacherTests() {
               <b className="small">내 반 ({classes.length})</b>
             </div>
             {classes.length === 0 && <div className="tiny muted" style={{ padding: '0 10px' }}>아직 반이 없어요.</div>}
-            {classes.map((c) => <SideItem key={c.id} v={{ kind: 'class', id: c.id }} icon="👥" label={c.name} />)}
+            {classes.map((c) => <SideItem key={c.id} v={{ kind: 'class', id: c.id }} icon="👥" label={c.name} sub={c.schedule} />)}
             <div className="side-head">
               <b className="small">내 폴더 ({folders.length})</b>
               <button className="btn sm" onClick={() => setModal('newFolder')}>+ 폴더</button>
@@ -210,7 +210,7 @@ export default function TeacherTests() {
         <PickModal
           title="반에 추가"
           note={`${selected.length}개 테스트를 고른 반 학생들에게 배정해요. 작성 중인 테스트는 배정하면서 학생에게 공개돼요.`}
-          items={classes.map((c) => ({ id: c.id, label: c.name, sub: `${selected.filter((t) => (t.class_ids ?? []).includes(c.id)).length}/${selected.length}개 이미 배정` }))}
+          items={classes.map((c) => ({ id: c.id, label: classLabel(c), sub: `${selected.filter((t) => (t.class_ids ?? []).includes(c.id)).length}/${selected.length}개 이미 배정` }))}
           multi
           empty="먼저 반을 만들어 주세요."
           action="배정하기"
@@ -419,7 +419,7 @@ function CreateTestModal({ classes, onClose }: { classes: ClassRow[]; onClose: (
           <label htmlFor="tc">배정할 반</label>
           <select id="tc" className="input" value={classId} onChange={(e) => setClassId(e.target.value)}>
             <option value="">나중에 정하기</option>
-            {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {classes.map((c) => <option key={c.id} value={c.id}>{classLabel(c)}</option>)}
           </select>
         </div>
         <div className="field" style={{ width: 130 }}>

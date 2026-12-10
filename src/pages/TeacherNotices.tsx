@@ -6,7 +6,7 @@ import { NoticeCard } from './StudentNotices'
 import { Icon, Modal, useToast } from '../components/ui'
 import { PhotoViewer } from '../components/PhotoViewer'
 import { uploadPhotoFile } from '../lib/photo'
-import { errMsg } from '../lib/util'
+import { errMsg, classLabel } from '../lib/util'
 
 /** 선생님: 반별 공지 (단체 메시지) */
 export default function TeacherNotices() {
@@ -98,7 +98,7 @@ export default function TeacherNotices() {
                 {classes.map((c) => (
                   <label key={c.id} className={`pick-chip ${pick.has(c.id) ? 'on' : ''}`}>
                     <input type="checkbox" checked={pick.has(c.id)} onChange={(e) => setPick((s) => { const n = new Set(s); if (e.target.checked) n.add(c.id); else n.delete(c.id); return n })} />
-                    {c.name} <span className="tiny muted">{activeCount(c.id)}명</span>
+                    {classLabel(c)} <span className="tiny muted">{activeCount(c.id)}명</span>
                   </label>
                 ))}
                 {classes.length > 1 && (
@@ -133,7 +133,7 @@ export default function TeacherNotices() {
               {classes.length > 1 && (
                 <select className="input" style={{ height: 38, width: 'auto', fontSize: 14 }} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="반 고르기">
                   <option value="">모든 반</option>
-                  {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {classes.map((c) => <option key={c.id} value={c.id}>{classLabel(c)}</option>)}
                 </select>
               )}
             </div>
@@ -162,7 +162,7 @@ export default function TeacherNotices() {
         const read = new Set(readers.readers ?? [])
         return (
           <Modal title={`읽음 ${readers.read_count}/${readers.total}`} onClose={() => setReaders(null)}>
-            <div className="small muted">{readers.class_name}</div>
+            <div className="small muted">{classLabel(classes.find((c) => c.id === readers.class_id), readers.class_name)}</div>
             <div className="stack" style={{ gap: 6 }}>
               <b className="small">읽은 학생</b>
               <div className="row" style={{ gap: 6 }}>{names.filter((n) => read.has(n)).map((n) => <span key={n} className="chip green">{n}</span>)}{read.size === 0 && <span className="small muted">아직 없어요</span>}</div>

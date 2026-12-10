@@ -9,7 +9,7 @@ import { QuestionCard } from '../components/QuestionUI'
 import { VideoPlayer, isVideoFile, mmss, youtubeId } from '../components/VideoPlayer'
 import { lessonDateLabel } from './StudentLessons'
 import { videoPct } from '../lib/lesson'
-import { errMsg, kstDate, shortDate } from '../lib/util'
+import { errMsg, kstDate, shortDate, classLabel } from '../lib/util'
 
 type View = { kind: 'all' } | { kind: 'unassigned' } | { kind: 'class'; id: string }
 
@@ -49,7 +49,7 @@ export default function TeacherLessons() {
     load()
   }, [load])
 
-  const className = (id: string) => classes.find((c) => c.id === id)?.name ?? '(삭제된 반)'
+  const className = (id: string) => classLabel(classes.find((c) => c.id === id))
   const match = (l: Lesson, v: View) =>
     v.kind === 'all' ? true : v.kind === 'unassigned' ? !(l.assigns ?? []).length : (l.assigns ?? []).some((a) => a.class_id === v.id)
   const shown = (lessons ?? []).filter((l) => match(l, view) && (!q.trim() || l.title.toLowerCase().includes(q.trim().toLowerCase())))
@@ -86,10 +86,10 @@ export default function TeacherLessons() {
     }
   }
 
-  const SideItem = ({ v, icon, label }: { v: View; icon: string; label: string }) => (
+  const SideItem = ({ v, icon, label, sub }: { v: View; icon: string; label: string; sub?: string }) => (
     <button className={`side-item ${same(view, v) ? 'on' : ''}`} onClick={() => go(v)}>
       <span aria-hidden="true">{icon}</span>
-      <span className="grow ellipsis">{label}</span>
+      <span className="grow ellipsis">{label}{sub ? <span className="side-sub">{sub}</span> : null}</span>
       <span className="tiny muted">{count(v)}</span>
     </button>
   )
@@ -113,7 +113,7 @@ export default function TeacherLessons() {
             <SideItem v={{ kind: 'unassigned' }} icon="○" label="반 미적용" />
             <div className="side-head"><b className="small">내 반 ({classes.length})</b></div>
             {classes.length === 0 && <div className="tiny muted" style={{ padding: '0 10px' }}>아직 반이 없어요.</div>}
-            {classes.map((c) => <SideItem key={c.id} v={{ kind: 'class', id: c.id }} icon="👥" label={c.name} />)}
+            {classes.map((c) => <SideItem key={c.id} v={{ kind: 'class', id: c.id }} icon="👥" label={c.name} sub={c.schedule} />)}
           </aside>
 
           <section className="stack" style={{ minWidth: 0 }}>
@@ -210,7 +210,7 @@ function ApplyModal({ classes, count, initialClass, already, onClose, onApply }:
           return (
             <label key={c.id} className="check card tight" style={{ cursor: 'pointer' }}>
               <input type="checkbox" checked={pick.includes(c.id)} onChange={(e) => setPick(e.target.checked ? [...pick, c.id] : pick.filter((x) => x !== c.id))} />
-              <span className="grow bold">{c.name}</span>
+              <span className="grow bold">{c.name} {c.schedule && <span className="small muted" style={{ fontWeight: 400 }}>{c.schedule}</span>}</span>
               {n > 0 && <span className="tiny muted">{n}/{count}개 이미 적용</span>}
             </label>
           )
@@ -332,7 +332,7 @@ export function TeacherLessonEdit() {
   for (const a of assigns)
     for (const e of enrolls)
       if (e.class_id === a.class_id && e.status === 'active' && !students.some((x) => x.e.student_id === e.student_id)) students.push({ e, a })
-  const cname = (id: string) => classes.find((c) => c.id === id)?.name ?? '(삭제된 반)'
+  const cname = (id: string) => classLabel(classes.find((c) => c.id === id))
   async function patchAssign(cid: string, patch: Partial<Pick<LessonAssign, 'lesson_date' | 'video_due'>>) {
     if (!lesson) return
     try {

@@ -4,7 +4,7 @@ import { api } from '../lib/api'
 import type { ClassRow, Enrollment, Profile } from '../lib/types'
 import { Icon, Modal, useToast } from '../components/ui'
 import { TeacherHeader } from './TeacherHome'
-import { addDays, errMsg, formatPhone, kstDate, monthRange, shortDate } from '../lib/util'
+import { addDays, errMsg, formatPhone, kstDate, monthRange, shortDate, classLabel } from '../lib/util'
 
 interface Row {
   student: Profile
@@ -97,7 +97,7 @@ export default function TeacherStudents() {
   })
   const selRows = rows.filter((r) => sel.has(r.student.id))
   const allShownSelected = shown.length > 0 && shown.every((r) => sel.has(r.student.id))
-  const className = (id: string) => classes.find((c) => c.id === id)?.name ?? '(삭제된 반)'
+  const className = (id: string) => classLabel(classes.find((c) => c.id === id))
 
   function toggle(id: string, on: boolean) {
     const s = new Set(sel)
@@ -136,7 +136,7 @@ export default function TeacherStudents() {
             <button className={classFilter === 'all' ? 'on' : ''} onClick={() => setClassFilter('all')}>전체 {rows.length}</button>
             {classes.map((c) => (
               <button key={c.id} className={classFilter === c.id ? 'on' : ''} onClick={() => setClassFilter(c.id)}>
-                {c.name} {rows.filter((r) => r.active.some((e) => e.class_id === c.id)).length}
+                {classLabel(c)} {rows.filter((r) => r.active.some((e) => e.class_id === c.id)).length}
               </button>
             ))}
             <button className={classFilter === 'none' ? 'on' : ''} onClick={() => setClassFilter('none')}>미배정 {rows.filter((r) => r.active.length === 0).length}</button>
@@ -332,7 +332,7 @@ function RemoveModal({ rows, classes, onClose, onDone }: { rows: Row[]; classes:
                 setPick(s)
               }}
             />
-            <span className="grow"><b>{c.name}</b></span>
+            <span className="grow"><b>{c.name}</b> {c.schedule && <span className="small muted">{c.schedule}</span>}</span>
             <span className="tiny muted">{rows.filter((r) => r.active.some((e) => e.class_id === c.id)).length}명 수강 중</span>
           </label>
         ))}

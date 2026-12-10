@@ -102,3 +102,9 @@ export function streak(dates: string[], today = kstDate()) {
   while (set.has(d)) { n++; d = addDays(d, -1) }
   return n
 }
+
+/** 반 이름 + 요일 (이름이 같은 반이 여러 개일 때 구분용). 예: '차력토익 750반 · 화목금' */
+export function classLabel(c: { name: string; schedule?: string | null } | null | undefined, fallback = '(삭제된 반)') {
+  if (!c) return fallback
+  return c.schedule?.trim() ? `${c.name} · ${c.schedule.trim()}` : c.name
+}

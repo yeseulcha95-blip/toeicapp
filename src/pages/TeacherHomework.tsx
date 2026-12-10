@@ -8,7 +8,7 @@ import { Bar, Icon, Modal, useToast } from '../components/ui'
 import { PhotoStrip, PhotoViewer } from '../components/PhotoViewer'
 import { Linkify } from './StudentLessons'
 import { HwBadge, hwDue } from './StudentHomework'
-import { errMsg } from '../lib/util'
+import { errMsg, classLabel } from '../lib/util'
 
 /** 오늘 밤 10시 (한국 시간) → 마감 기본값 */
 function defaultDue() {
@@ -58,7 +58,7 @@ export default function TeacherHomework() {
                   return (
                     <tr key={h.id} style={{ cursor: 'pointer' }} onClick={() => nav(`/t/homework/${h.id}`)}>
                       <td className="bold"><Link to={`/t/homework/${h.id}`}>{h.title}</Link></td>
-                      <td className="muted">{h.class_name}</td>
+                      <td className="muted">{classLabel(classes.find((c) => c.id === h.class_id), h.class_name)}</td>
                       <td className={due.late ? 'muted' : ''}>{due.text}</td>
                       <td>
                         <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
@@ -118,7 +118,7 @@ function HomeworkForm({ classes, initial, onClose, onDone }: { classes: ClassRow
             {classes.map((c) => (
               <label key={c.id} className={`pick-chip ${cls.has(c.id) ? 'on' : ''}`}>
                 <input type="checkbox" checked={cls.has(c.id)} onChange={(e) => setCls((s) => { const n = new Set(s); if (e.target.checked) n.add(c.id); else n.delete(c.id); return n })} />
-                {c.name}
+                {classLabel(c)}
               </label>
             ))}
           </div>
@@ -183,7 +183,7 @@ export function TeacherHomeworkDetail() {
   if (err && !hw) return <><TeacherHeader /><main className="wide"><div className="error">{err}</div><Link to="/t/homework">숙제 목록으로</Link></main></>
   if (!hw) return <><TeacherHeader /><main className="wide muted">불러오는 중…</main></>
 
-  const cname = classes.find((c) => c.id === hw.class_id)?.name ?? ''
+  const cname = classLabel(classes.find((c) => c.id === hw.class_id), '')
   const subOf = (sid: string) => subs.find((s) => s.student_id === sid) ?? null
   const rows = students.map((st) => ({ st, sub: subOf(st.id) }))
   const counts = {

@@ -7,7 +7,7 @@ import { QuestionCard, QuestionForm } from '../components/QuestionUI'
 import { LC_INFO, groupSets, isLc } from '../lib/lc'
 import { TeacherHeader } from './TeacherHome'
 import { testState } from './TeacherTests'
-import { errMsg, formatPhone, shortDate } from '../lib/util'
+import { errMsg, formatPhone, shortDate, classLabel } from '../lib/util'
 import { KIND_LABEL, formatSeconds, makeMeaningQuestion, shuffle } from '../lib/study'
 
 type Tab = 'questions' | 'assign' | 'results'
@@ -106,7 +106,7 @@ export default function TeacherTestEdit() {
             />
             <div className="row small muted">
               <span className={`chip ${st.cls}`}>{st.label}</span>
-              <span>{(test.class_ids ?? []).map((id) => classes.find((c) => c.id === id)?.name).filter(Boolean).join(', ') || '반 미지정'}</span>
+              <span>{(test.class_ids ?? []).map((id) => classes.find((c) => c.id === id)).filter(Boolean).map((c) => classLabel(c)).join(', ') || '반 미지정'}</span>
               <span>· {qs.length}문항 (뜻 {counts.meaning} · 어휘 {counts.vocab} · 품사 {counts.pos}) · 문항당 {test.per_question_sec}초</span>
             </div>
           </div>
@@ -257,7 +257,7 @@ function AssignPanel({ test, classes, unreviewed, count, onSaved }: { test: Test
             const on = classIds.includes(c.id)
             return (
               <button key={c.id} type="button" className={`btn sm ${on ? 'primary' : ''}`} aria-pressed={on} onClick={() => setClassIds(on ? classIds.filter((x) => x !== c.id) : [...classIds, c.id])}>
-                {on ? '✓ ' : ''}{c.name}
+                {on ? '✓ ' : ''}{classLabel(c)}
               </button>
             )
           })}

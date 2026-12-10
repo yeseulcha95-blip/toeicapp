@@ -572,11 +572,14 @@ export function createDemoApi(): Api {
       await wait()
       const c = db.classes.find((x) => x.invite_code === code.trim().toUpperCase())
       if (!c) throw new Error('초대 코드를 찾을 수 없어요. 선생님께 다시 확인해 주세요')
+      if (me().role === 'teacher') throw new Error('선생님 계정은 반에 가입할 수 없어요')
       const open = db.enrollments.find((e) => e.class_id === c.id && e.student_id === me().id && (e.status === 'pending' || e.status === 'active'))
-      if (open) return open.status
-      db.enrollments.push({ id: uuid(), class_id: c.id, student_id: me().id, status: 'pending', requested_at: now(), joined_at: null, left_at: null })
+      if (open?.status === 'active') return 'active'
+      // 초대 코드가 있으면 승인 없이 바로 재원생
+      if (open) Object.assign(open, { status: 'active', joined_at: now(), left_at: null })
+      else db.enrollments.push({ id: uuid(), class_id: c.id, student_id: me().id, status: 'active', requested_at: now(), joined_at: now(), left_at: null })
       commit()
-      return 'pending'
+      return 'joined'
     },
 
     async listWords() {
