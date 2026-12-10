@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, Attempt, ClassRow, ClassSeat, Lesson, LessonExtension, LessonSummary, StudyAnswer, StudyItem, StudyProgressRow, VideoProgress, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, TermArchive, TermReset, Test, TimerLog, Word } from './types'
+import type { Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, ClassSeat, Lesson, LessonExtension, LessonSummary, StudyAnswer, StudyItem, StudyProgressRow, VideoProgress, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, TermArchive, TermReset, Test, TimerLog, Word } from './types'
 import { kstDate, usernameToEmail } from './util'
 
 function friendly(message: string): string {
@@ -42,6 +42,41 @@ export function createSupabaseApi(url: string, key: string): Api {
     return check(await sb.from('profiles').select('*').eq('id', id).single()) as Profile
   }
 
+
+  // ---------- 8단계: 비공개 사진 → 1시간짜리 주소 (같은 사진은 50분 동안 다시 받지 않아요) ----------
+  const signed = new Map<string, { url: string; exp: number }>()
+  async function photoUrls(paths: (string | null | undefined)[]): Promise<Map<string, string>> {
+    const want = [...new Set(paths.filter((p): p is string => !!p))]
+    const need = want.filter((p) => (signed.get(p)?.exp ?? 0) <= Date.now())
+    if (need.length) {
+      const { data, error } = await sb.storage.from('app-photos').createSignedUrls(need, 3600)
+      if (error) throw new Error(friendly(error.message))
+      for (const d of data ?? []) if (d.signedUrl && d.path) signed.set(d.path, { url: d.signedUrl, exp: Date.now() + 50 * 60000 })
+    }
+    const out = new Map<string, string>()
+    for (const p of want) {
+      const u = signed.get(p)?.url
+      if (u) out.set(p, u)
+    }
+    return out
+  }
+
+  let myRole: Profile['role'] | null = null
+  async function role(): Promise<Profile['role']> {
+    if (!myRole) myRole = (await loadProfile(await uid())).role
+    return myRole
+  }
+  /** 대화방 열쇠: 선생님이면 (나, 상대), 학생이면 (상대, 나) */
+  async function pair(partnerId: string) {
+    const me = await uid()
+    return (await role()) === 'teacher' ? { teacher_id: me, student_id: partnerId } : { teacher_id: partnerId, student_id: me }
+  }
+  type RawMsg = Omit<ChatMessage, 'photo_url' | 'reactions'> & { reactions: { user_id: string; emoji: Reaction }[] | null }
+  async function withPhotos(rows: RawMsg[]): Promise<ChatMessage[]> {
+    const urls = await photoUrls(rows.map((r) => r.photo))
+    return rows.map((r) => ({ ...r, reactions: r.reactions ?? [], photo_url: r.photo ? urls.get(r.photo) ?? null : null }))
+  }
+
   const api: Api = {
     mode: 'supabase',
 
@@ -76,6 +111,8 @@ export function createSupabaseApi(url: string, key: string): Api {
 
     async signOut() {
       wordsCache = null
+      myRole = null
+      signed.clear()
       await sb.auth.signOut()
     },
 
@@ -525,6 +562,263 @@ export function createSupabaseApi(url: string, key: string): Api {
       return { reset, archive: arch[0] ? { ...arch[0], label: reset.label, created_at: reset.created_at, restored_at: null } : null }
     },
 
+    // ---------- 8단계: 사진 ----------
+    async uploadPhoto(file) {
+      const id = await uid()
+      const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : file.type === 'image/gif' ? 'gif' : 'jpg'
+      const path = `${id}/${crypto.randomUUID()}.${ext}`
+      const { error } = await sb.storage.from('app-photos').upload(path, file, { contentType: file.type || 'image/jpeg', upsert: false })
+      if (error) throw new Error(/bucket|not found/i.test(error.message) ? '사진 저장소가 아직 없어요. migration-10.sql 을 먼저 실행해 주세요.' : friendly(error.message))
+      return path
+    },
+
+    // ---------- 8단계: 숙제 인증 ----------
+    async listHomework() {
+      const id = await uid()
+      const [hw, classes, enr] = await Promise.all([
+        sb.from('homeworks').select('*').eq('teacher_id', id).order('created_at', { ascending: false }),
+        sb.from('classes').select('id, name').eq('teacher_id', id),
+        sb.from('enrollments').select('class_id, student_id, class:classes!inner(teacher_id)').eq('class.teacher_id', id).eq('status', 'active'),
+      ])
+      const list = check(hw) as Homework[]
+      const cls = check(classes) as { id: string; name: string }[]
+      const act = check(enr) as unknown as { class_id: string; student_id: string }[]
+      const subs = list.length
+        ? await fetchAll<{ homework_id: string; student_id: string; status: string }>((f, t) => sb.from('homework_submissions').select('homework_id, student_id, status').in('homework_id', list.map((h) => h.id)).range(f, t))
+        : []
+      return list.map((h): HomeworkSummary => {
+        const members = new Set(act.filter((e) => e.class_id === h.class_id).map((e) => e.student_id))
+        const mine = subs.filter((x) => x.homework_id === h.id && members.has(x.student_id))
+        return {
+          ...h,
+          class_name: cls.find((c) => c.id === h.class_id)?.name ?? '',
+          active: members.size,
+          submitted: mine.length,
+          checked: mine.filter((x) => x.status === 'checked').length,
+          redo: mine.filter((x) => x.status === 'redo').length,
+        }
+      })
+    },
+
+    async getHomework(hid) {
+      const homework = check(await sb.from('homeworks').select('*').eq('id', hid).single()) as Homework
+      const [subs, enr] = await Promise.all([
+        sb.from('homework_submissions').select('*').eq('homework_id', hid),
+        sb.from('enrollments').select('student:profiles!enrollments_student_id_fkey(*)').eq('class_id', homework.class_id).eq('status', 'active'),
+      ])
+      const rows = check(subs) as Omit<HomeworkSubmission, 'photo_urls'>[]
+      const students = (check(enr) as unknown as { student: Profile }[]).map((e) => e.student).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'ko'))
+      const urls = await photoUrls(rows.flatMap((r) => r.photos))
+      const submissions = rows.map((r): HomeworkSubmission => ({
+        ...r,
+        photo_urls: r.photos.map((p) => urls.get(p) ?? ''),
+        student: students.find((st) => st.id === r.student_id),
+      }))
+      return { homework, submissions, students }
+    },
+
+    async createHomework(h) {
+      const id = await uid()
+      return check(await sb.from('homeworks').insert({ ...h, teacher_id: id }).select('*').single()) as Homework
+    },
+
+    async updateHomework(hid, patch) {
+      check(await sb.from('homeworks').update(patch).eq('id', hid))
+    },
+
+    async deleteHomework(hid) {
+      check(await sb.from('homeworks').delete().eq('id', hid))
+    },
+
+    async reviewHomework(sid, status, comment) {
+      check(await sb.rpc('review_homework', { p_submission: sid, p_status: status, p_comment: comment }))
+    },
+
+    async myHomework() {
+      const id = await uid()
+      const enr = check(await sb.from('enrollments').select('class_id, class:classes(name)').eq('student_id', id).eq('status', 'active')) as unknown as { class_id: string; class: { name: string } | null }[]
+      if (enr.length === 0) return []
+      const list = check(await sb.from('homeworks').select('*').in('class_id', enr.map((e) => e.class_id)).order('created_at', { ascending: false })) as Homework[]
+      if (list.length === 0) return []
+      const subs = check(await sb.from('homework_submissions').select('*').eq('student_id', id).in('homework_id', list.map((h) => h.id))) as Omit<HomeworkSubmission, 'photo_urls'>[]
+      const urls = await photoUrls(subs.flatMap((r) => r.photos))
+      return list.map((h): MyHomework => {
+        const sub = subs.find((x) => x.homework_id === h.id)
+        return {
+          ...h,
+          class_name: enr.find((e) => e.class_id === h.class_id)?.class?.name ?? '',
+          submission: sub ? { ...sub, photo_urls: sub.photos.map((p) => urls.get(p) ?? '') } : null,
+        }
+      })
+    },
+
+    async submitHomework(hid, photos, note) {
+      check(await sb.rpc('submit_homework', { p_homework: hid, p_photos: photos, p_note: note }))
+    },
+
+    // ---------- 8단계: 1:1 채팅 ----------
+    async chatThreads() {
+      const me = await uid()
+      const teacher = (await role()) === 'teacher'
+      // 대화 상대 후보: 선생님 → 내 반 학생(재원·과거), 학생 → 내 반 선생님
+      type Row = { status: string; student?: Profile; class: { name: string; teacher_id: string } }
+      const enr = teacher
+        ? (check(await sb.from('enrollments').select('status, student:profiles!enrollments_student_id_fkey(*), class:classes!inner(name, teacher_id)').eq('class.teacher_id', me)) as unknown as Row[])
+        : (check(await sb.from('enrollments').select('status, class:classes!inner(name, teacher_id)').eq('student_id', me)) as unknown as Row[])
+      const people = new Map<string, { partner: Profile | null; classes: string[]; active: boolean }>()
+      for (const e of enr) {
+        if (e.status === 'pending' || e.status === 'rejected') continue
+        const pid = teacher ? e.student?.id : e.class.teacher_id
+        if (!pid) continue
+        const cur = people.get(pid) ?? { partner: teacher ? e.student ?? null : null, classes: [], active: false }
+        if (e.status === 'active') {
+          cur.active = true
+          if (!cur.classes.includes(e.class.name)) cur.classes.push(e.class.name)
+        }
+        people.set(pid, cur)
+      }
+      if (!teacher && people.size) {
+        const ps = check(await sb.from('profiles').select('*').in('id', [...people.keys()])) as Profile[]
+        for (const p of ps) people.get(p.id)!.partner = p
+      }
+      const col = teacher ? 'teacher_id' : 'student_id'
+      const recent = check(await sb.from('chat_messages').select('*, reactions:chat_reactions(user_id, emoji)').eq(col, me).order('created_at', { ascending: false }).limit(500)) as RawMsg[]
+      const unread = check(await sb.rpc('chat_unread')) as { partner_id: string; unread: number }[]
+      const out: ChatThread[] = []
+      for (const [pid, v] of people) {
+        if (!v.partner) continue
+        const last = recent.find((m) => (teacher ? m.student_id : m.teacher_id) === pid) ?? null
+        if (!v.active && !last) continue // 지난 학생은 대화가 있을 때만
+        out.push({
+          partner: v.partner,
+          class_names: v.classes,
+          last: last ? { ...last, reactions: last.reactions ?? [], photo_url: null } : null,
+          unread: unread.find((u) => u.partner_id === pid)?.unread ?? 0,
+          active: v.active,
+        })
+      }
+      return out.sort((a, b) => (b.last?.created_at ?? '').localeCompare(a.last?.created_at ?? '') || a.partner.name.localeCompare(b.partner.name, 'ko'))
+    },
+
+    async chatRoom(partnerId) {
+      const p = await pair(partnerId)
+      const me = await uid()
+      const rows = check(
+        await sb.from('chat_messages').select('*, reactions:chat_reactions(user_id, emoji)')
+          .eq('teacher_id', p.teacher_id).eq('student_id', p.student_id)
+          .order('created_at', { ascending: false }).limit(300),
+      ) as RawMsg[]
+      const reads = check(await sb.from('chat_reads').select('user_id, last_read_at').eq('teacher_id', p.teacher_id).eq('student_id', p.student_id)) as { user_id: string; last_read_at: string }[]
+      return { messages: await withPhotos(rows.reverse()), partner_read_at: reads.find((r) => r.user_id !== me)?.last_read_at ?? null }
+    },
+
+    async sendChat(partnerId, m) {
+      const p = await pair(partnerId)
+      const { error } = await sb.from('chat_messages').insert({ ...p, sender_id: await uid(), body: m.body.trim().slice(0, 2000), photo: m.photo ?? null, reply_to: m.reply_to ?? null })
+      if (error) throw new Error(/row-level security/i.test(error.message) ? '지금은 이 대화방에 보낼 수 없어요. (같은 반 재원생과만 대화할 수 있어요)' : friendly(error.message))
+    },
+
+    async reactChat(mid, emoji) {
+      const me = await uid()
+      if (emoji) check(await sb.from('chat_reactions').upsert({ message_id: mid, user_id: me, emoji }, { onConflict: 'message_id,user_id' }))
+      else check(await sb.from('chat_reactions').delete().eq('message_id', mid).eq('user_id', me))
+    },
+
+    async deleteChat(mid) {
+      check(await sb.rpc('delete_chat', { p_message: mid }))
+    },
+
+    async markChatRead(partnerId) {
+      const p = await pair(partnerId)
+      check(await sb.from('chat_reads').upsert({ ...p, user_id: await uid(), last_read_at: new Date().toISOString() }, { onConflict: 'teacher_id,student_id,user_id' }))
+    },
+
+    async chatUnread() {
+      const rows = check(await sb.rpc('chat_unread')) as { unread: number }[]
+      return rows.reduce((s2, r) => s2 + r.unread, 0)
+    },
+
+    // ---------- 8단계: 반 공지 ----------
+    async listAnnouncements() {
+      const me = await uid()
+      const teacher = (await role()) === 'teacher'
+      if (teacher) {
+        const [cls, ann, enr] = await Promise.all([
+          sb.from('classes').select('id, name').eq('teacher_id', me),
+          sb.from('announcements').select('*').eq('teacher_id', me).order('created_at', { ascending: false }).limit(200),
+          sb.from('enrollments').select('class_id, student_id, student:profiles!enrollments_student_id_fkey(name), class:classes!inner(teacher_id)').eq('class.teacher_id', me).eq('status', 'active'),
+        ])
+        const classes = check(cls) as { id: string; name: string }[]
+        const list = check(ann) as Omit<Announcement, 'photo_url' | 'class_name'>[]
+        const act = check(enr) as unknown as { class_id: string; student_id: string; student: { name: string } | null }[]
+        const reads = list.length
+          ? await fetchAll<{ announcement_id: string; student_id: string }>((f, t) => sb.from('announcement_reads').select('announcement_id, student_id').in('announcement_id', list.map((a) => a.id)).range(f, t))
+          : []
+        const urls = await photoUrls(list.map((a) => a.photo))
+        return list.map((a): Announcement => {
+          const members = act.filter((e) => e.class_id === a.class_id)
+          const readers = members.filter((m) => reads.some((r) => r.announcement_id === a.id && r.student_id === m.student_id))
+          return {
+            ...a,
+            photo_url: a.photo ? urls.get(a.photo) ?? null : null,
+            class_name: classes.find((c) => c.id === a.class_id)?.name ?? '',
+            read_count: readers.length,
+            total: members.length,
+            readers: readers.map((r) => r.student?.name ?? ''),
+          }
+        })
+      }
+      const enr = check(await sb.from('enrollments').select('class_id, class:classes(name)').eq('student_id', me).eq('status', 'active')) as unknown as { class_id: string; class: { name: string } | null }[]
+      if (enr.length === 0) return []
+      const list = check(await sb.from('announcements').select('*').in('class_id', enr.map((e) => e.class_id)).order('created_at', { ascending: false }).limit(100)) as Omit<Announcement, 'photo_url' | 'class_name'>[]
+      if (list.length === 0) return []
+      const reads = check(await sb.from('announcement_reads').select('announcement_id').eq('student_id', me).in('announcement_id', list.map((a) => a.id))) as { announcement_id: string }[]
+      const urls = await photoUrls(list.map((a) => a.photo))
+      return list.map((a): Announcement => ({
+        ...a,
+        photo_url: a.photo ? urls.get(a.photo) ?? null : null,
+        class_name: enr.find((e) => e.class_id === a.class_id)?.class?.name ?? '',
+        read: reads.some((r) => r.announcement_id === a.id),
+      }))
+    },
+
+    async createAnnouncement(classIds, body, photo, pinned) {
+      const me = await uid()
+      check(await sb.from('announcements').insert(classIds.map((c) => ({ class_id: c, teacher_id: me, body: body.trim().slice(0, 2000), photo, pinned }))))
+      return classIds.length
+    },
+
+    async updateAnnouncement(aid, patch) {
+      check(await sb.from('announcements').update(patch).eq('id', aid))
+    },
+
+    async deleteAnnouncement(aid) {
+      check(await sb.from('announcements').delete().eq('id', aid))
+    },
+
+    async markAnnouncementsRead(ids) {
+      if (ids.length === 0) return
+      const me = await uid()
+      check(await sb.from('announcement_reads').upsert(ids.map((a) => ({ announcement_id: a, student_id: me })), { onConflict: 'announcement_id,student_id', ignoreDuplicates: true }))
+    },
+
+    subscribe(onChange) {
+      // 실시간 알림 + 혹시 놓친 경우를 위해 20초마다, 화면에 돌아올 때 한 번 더
+      const name = `chat-${crypto.randomUUID()}`
+      const ch = sb.channel(name)
+      for (const table of ['chat_messages', 'chat_reactions', 'chat_reads', 'announcements']) {
+        ch.on('postgres_changes', { event: '*', schema: 'public', table }, () => onChange())
+      }
+      ch.subscribe()
+      const t = window.setInterval(onChange, 20000)
+      const vis = () => document.visibilityState === 'visible' && onChange()
+      document.addEventListener('visibilitychange', vis)
+      return () => {
+        window.clearInterval(t)
+        document.removeEventListener('visibilitychange', vis)
+        sb.removeChannel(ch)
+      }
+    },
   }
   return api
 }

@@ -23,6 +23,16 @@ export const Icon = {
   copy: (s = 16) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a1 1 0 011-1h10" /></svg>,
   plus: (s = 18) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>,
   book: (s = 18) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><path d="M4 5h7v14H4zM13 5h7v14h-7z" /></svg>,
+  camera: (s = 20) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>,
+  chat: (s = 20) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><path d="M5 5h14v10H10l-4 4v-4H5z" /></svg>,
+  megaphone: (s = 20) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><path d="M4 10v4h3l8 4V6l-8 4zM18 9.5a3 3 0 010 5M7 14l1 5" /></svg>,
+  check: (s = 18) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} strokeWidth={2.6} aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>,
+  reply: (s = 18) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><path d="M10 7L5 12l5 5M5 12h9a5 5 0 015 5v1" /></svg>,
+  smile: (s = 22) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} strokeWidth={1.8} aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5a4.5 4.5 0 007 0M9 9.5h.01M15 9.5h.01" /></svg>,
+  send: (s = 20) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" /></svg>,
+  image: (s = 22) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} strokeWidth={1.8} aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="M5 17l5-5 4 4 2-2 3 3" /></svg>,
+  more: (s = 18) => <svg width={s} height={s} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="18" cy="12" r="1.7" /></svg>,
+  pin: (s = 14) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7" /></svg>,
 }
 
 export function BackButton({ to }: { to?: string }) {
