@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { AnswerFile, HomeworkAnswer, Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassAttendance, ClassDay, ClassRow, ClassSeat, Lesson, LessonAssign, LessonExtension, LessonSummary, StudyAnswer, StudyItem, StudyProgressRow, VideoProgress, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
+import type { AnswerFile, HomeworkAnswer, Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassAttendance, ClassDay, ClassRow, ClassSeat, Lesson, LessonAssign, LessonExtension, LessonSummary, StudyAnswer, StudyItem, StudyProgressRow, VideoProgress, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, WordScheduleRow, TeacherNotification, ClassWordSession, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
 import { kstDate, usernameToEmail } from './util'
 
 function friendly(message: string): string {
@@ -333,7 +333,8 @@ export function createSupabaseApi(url: string, key: string): Api {
       const rows = check(
         await sb.from('test_questions').select('position, question:questions(*)').eq('test_id', tid).order('position'),
       ) as unknown as { position: number; question: Question }[]
-      return { test: { ...rest, class_ids: test_classes ? test_classes.map((x) => x.class_id) : rest.class_id ? [rest.class_id] : [] }, questions: rows.map((r) => r.question).filter(Boolean) }
+      const urls = await photoUrls(rest.paper_photos ?? [])
+      return { test: { ...rest, paper_photo_urls: (rest.paper_photos ?? []).map((p) => urls.get(p) ?? ''), class_ids: test_classes ? test_classes.map((x) => x.class_id) : rest.class_id ? [rest.class_id] : [] }, questions: rows.map((r) => r.question).filter(Boolean) }
     },
 
     async addTestsToClasses(testIds, classIds) {
@@ -395,8 +396,8 @@ export function createSupabaseApi(url: string, key: string): Api {
     },
 
     async updateTest(tid, patch) {
-      const { class_ids: _c, folder_ids: _f, q_count: _q, ...rest } = patch as Partial<Test>
-      void _c; void _f; void _q
+      const { class_ids: _c, folder_ids: _f, q_count: _q, paper_photo_urls: _u, ...rest } = patch as Partial<Test>
+      void _c; void _f; void _q; void _u
       check(await sb.from('tests').update(rest).eq('id', tid))
     },
 
@@ -417,7 +418,9 @@ export function createSupabaseApi(url: string, key: string): Api {
     },
 
     async myTests() {
-      return check(await sb.from('tests').select('*').eq('status', 'published').order('created_at', { ascending: false })) as Test[]
+      const list = check(await sb.from('tests').select('*').eq('status', 'published').order('created_at', { ascending: false })) as Test[]
+      const urls = await photoUrls(list.flatMap((t) => t.paper_photos ?? []))
+      return list.map((t) => ({ ...t, paper_photo_urls: (t.paper_photos ?? []).map((p) => urls.get(p) ?? '') }))
     },
 
     async myAttempts() {
@@ -553,7 +556,8 @@ export function createSupabaseApi(url: string, key: string): Api {
       const extensions = check(await sb.from('lesson_extensions').select('*').eq('lesson_id', lid)) as LessonExtension[]
       const video = check(await sb.from('video_progress').select('*').eq('lesson_id', lid)) as VideoProgress[]
       const study = await fetchAll<StudyProgressRow>((f, t) => sb.from('study_progress').select('*').eq('lesson_id', lid).range(f, t))
-      return { lesson, questions: rows.map((r) => r.question).filter(Boolean), extensions, video, study }
+      const purls = await photoUrls(lesson.photos ?? [])
+      return { lesson: { ...lesson, photo_urls: (lesson.photos ?? []).map((p) => purls.get(p) ?? '') }, questions: rows.map((r) => r.question).filter(Boolean), extensions, video, study }
     },
 
     async createLesson(l) {
@@ -562,8 +566,8 @@ export function createSupabaseApi(url: string, key: string): Api {
     },
 
     async updateLesson(lid, patch) {
-      const { assigns: _a, ...rest } = patch as Partial<Lesson>
-      void _a
+      const { assigns: _a, photo_urls: _p, video_done: _v, ...rest } = patch as Partial<Lesson>
+      void _a; void _p; void _v
       check(await sb.from('lessons').update(rest).eq('id', lid))
     },
 
@@ -597,12 +601,15 @@ export function createSupabaseApi(url: string, key: string): Api {
         .sort((a, b) => b.lesson_date.localeCompare(a.lesson_date))
       if (lessons.length === 0) return []
       const ids = lessons.map((l) => l.id)
-      const [lq, vp, sp, ext] = await Promise.all([
+      const [lq, vp, sp, ext, ca] = await Promise.all([
         sb.from('lesson_questions').select('lesson_id').in('lesson_id', ids),
         sb.from('video_progress').select('*').eq('student_id', id).in('lesson_id', ids),
         sb.from('study_progress').select('lesson_id, cleared').eq('student_id', id).eq('cleared', true).in('lesson_id', ids),
         sb.from('lesson_extensions').select('*').eq('student_id', id).in('lesson_id', ids),
+        sb.from('class_attendance').select('class_id, date').eq('student_id', id),
       ])
+      const aRows = (ca.data ?? []) as { class_id: string; date: string }[]
+      const purls = await photoUrls(lessons.flatMap((l) => l.photos ?? []))
       const qRows = check(lq) as { lesson_id: string }[]
       const vRows = check(vp) as VideoProgress[]
       const sRows = check(sp) as { lesson_id: string }[]
@@ -613,6 +620,8 @@ export function createSupabaseApi(url: string, key: string): Api {
         video: vRows.find((v) => v.lesson_id === l.id) ?? null,
         qTotal: qRows.filter((r) => r.lesson_id === l.id).length,
         qCleared: sRows.filter((r) => r.lesson_id === l.id).length,
+        attended: aRows.some((a) => a.class_id === l.class_id && a.date === l.lesson_date),
+        photo_urls: (l.photos ?? []).map((p) => purls.get(p) ?? ''),
       }))
     },
 
@@ -783,12 +792,16 @@ export function createSupabaseApi(url: string, key: string): Api {
       if (list.length === 0) return []
       const subs = check(await sb.from('homework_submissions').select('*').eq('student_id', id).in('homework_id', list.map((h) => h.id))) as Omit<HomeworkSubmission, 'photo_urls'>[]
       const urls = await photoUrls(subs.flatMap((r) => r.photos))
+      const lessons = list.some((h) => h.lesson_id) ? await api.myLessons().catch(() => []) : []
       return list.map((h): MyHomework => {
         const sub = subs.find((x) => x.homework_id === h.id)
+        const l = h.lesson_id ? lessons.find((x) => x.id === h.lesson_id) : undefined
         return {
           ...h,
           class_name: enr.find((e) => e.class_id === h.class_id)?.class?.name ?? '',
           submission: sub ? { ...sub, photo_urls: sub.photos.map((p) => urls.get(p) ?? '') } : null,
+          lesson_title: l?.title,
+          locked: !!l && !l.attended && !!l.video_url && !l.video?.completed,
         }
       })
     },
@@ -982,11 +995,56 @@ export function createSupabaseApi(url: string, key: string): Api {
       check(await sb.from('announcement_reads').upsert(ids.map((a) => ({ announcement_id: a, student_id: me })), { onConflict: 'announcement_id,student_id', ignoreDuplicates: true }))
     },
 
+    // ---------- 16단계: 단어 스케줄표 · 단어 테스트 · 선생님 알림 ----------
+    async listWordSchedule(cid, from, to) {
+      return check(await sb.from('word_schedule').select('*').eq('class_id', cid).gte('date', from).lte('date', to).order('date')) as WordScheduleRow[]
+    },
+
+    async setWordSchedule(classIds, rows) {
+      const put = rows.filter((r) => r.day != null)
+      const del = rows.filter((r) => r.day == null).map((r) => r.date)
+      for (const c of classIds) {
+        if (put.length) check(await sb.from('word_schedule').upsert(put.map((r) => ({ class_id: c, date: r.date, day: r.day }))))
+        if (del.length) check(await sb.from('word_schedule').delete().eq('class_id', c).in('date', del))
+      }
+    },
+
+    async myWordSchedule() {
+      const id = await uid()
+      const enr = check(await sb.from('enrollments').select('class_id').eq('student_id', id).eq('status', 'active')) as { class_id: string }[]
+      if (!enr.length) return []
+      const from = `${kstDate().slice(0, 7)}-01`
+      const prev = new Date(Date.parse(`${from}T00:00:00Z`) - 40 * 86400000).toISOString().slice(0, 10)
+      return check(await sb.from('word_schedule').select('*').in('class_id', enr.map((e) => e.class_id)).gte('date', prev).order('date')) as WordScheduleRow[]
+    },
+
+    async wordTestSince() {
+      const id = await uid()
+      const v = check(await sb.rpc('word_test_since', { p_student: id })) as string | null
+      return v && !v.startsWith('-') ? v : null
+    },
+
+    async classWordSessions(cid, from) {
+      const enr = check(await sb.from('enrollments').select('student_id').eq('class_id', cid).eq('status', 'active')) as { student_id: string }[]
+      if (!enr.length) return []
+      return await fetchAll<ClassWordSession>((f, t) => sb.from('study_sessions').select('*').eq('mode', 'test').gt('day', 0).in('student_id', enr.map((e) => e.student_id)).gte('created_at', from).order('created_at').range(f, t))
+    },
+
+    async listNotifications() {
+      const id = await uid()
+      return check(await sb.from('teacher_notifications').select('*').eq('teacher_id', id).order('created_at', { ascending: false }).limit(100)) as TeacherNotification[]
+    },
+
+    async markNotificationsRead() {
+      const id = await uid()
+      check(await sb.from('teacher_notifications').update({ read_at: new Date().toISOString() }).eq('teacher_id', id).is('read_at', null))
+    },
+
     subscribe(onChange) {
       // 실시간 알림 + 혹시 놓친 경우를 위해 20초마다, 화면에 돌아올 때 한 번 더
       const name = `chat-${crypto.randomUUID()}`
       const ch = sb.channel(name)
-      for (const table of ['chat_messages', 'chat_reactions', 'chat_reads', 'announcements']) {
+      for (const table of ['chat_messages', 'chat_reactions', 'chat_reads', 'announcements', 'teacher_notifications']) {
         ch.on('postgres_changes', { event: '*', schema: 'public', table }, () => onChange())
       }
       ch.subscribe()

@@ -8,6 +8,7 @@ import { BackButton, Bar, Icon } from '../components/ui'
 import { speak, speakableWord, stopSpeaking } from '../lib/speech'
 import { PosMeaning } from '../components/Pos'
 import { errMsg, shortDate } from '../lib/util'
+import { WT_MAX_ATTEMPTS, WT_PASS, wordTestState } from '../lib/wordTest'
 
 type Filter = 'all' | 'unknown' | 'starred'
 
@@ -24,6 +25,8 @@ export default function DayPage() {
   // 단어만 보여주고, 누른 단어만 품사·뜻을 펼쳐요
   const [opened, setOpened] = useState<Set<number>>(new Set())
   const [showAll, setShowAll] = useState(false)
+  const [since, setSince] = useState<string | null>(null)
+  const [bonusId, setBonusId] = useState<string | null>(null)
 
   useEffect(() => {
     Promise.all([api.listWords(), api.myProgress(), api.mySessions()])
@@ -34,6 +37,11 @@ export default function DayPage() {
         setSessions(ss.filter((x) => x.day === (day === 'wrong' ? 0 : day)))
       })
       .catch((e) => setErr(errMsg(e)))
+    if (day !== 'wrong' && user?.role === 'student') {
+      api.wordTestSince().then(setSince).catch(() => {})
+      api.myTests().then((t) => setBonusId(t.find((x) => x.bonus_day === day)?.id ?? null)).catch(() => {})
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day])
 
   const counts = useMemo(() => {
@@ -63,6 +71,7 @@ export default function DayPage() {
     nav(`/s/day/${day}/cards?mode=${mode}`)
   }
   const lastTest = sessions.find((x) => x.mode === 'test')
+  const wt = isWrong ? null : wordTestState(sessions, day as number, since)
   const recallDone = sessions.filter((x) => x.mode === 'recall').length
   function toggleOpen(id: number) {
     setOpened((o) => {
@@ -122,15 +131,28 @@ export default function DayPage() {
             </div>
             <div className="row">
               <button className="btn grow" disabled={!total} onClick={() => { remember(); nav(`/s/day/${day}/recall`) }}>리콜학습{recallDone ? ` · ${recallDone}회 완료` : ''}</button>
-              <button className="btn grow" disabled={!total} onClick={() => { remember(); nav(`/s/day/${day}/test`) }}>테스트</button>
+              <button className={`btn grow ${wt && !wt.passed ? 'orange' : ''}`} disabled={!total} onClick={() => { remember(); nav(`/s/day/${day}/test`) }}>
+                {isWrong ? '테스트' : wt?.passed ? '단어 테스트 통과 ✓' : wt?.closed ? '단어 테스트 (기회 끝)' : `단어 테스트 · 필수`}
+              </button>
             </div>
-            {lastTest && (
+            {wt && (
+              <div className="between small">
+                <span className="muted">{WT_PASS}점 이상 통과 · {WT_MAX_ATTEMPTS}번 중 {wt.used}번 응시</span>
+                {wt.best != null && <b style={{ color: wt.passed ? 'var(--ok)' : 'var(--orange)' }}>최고 {wt.best}점</b>}
+              </div>
+            )}
+            {wt && (wt.passed && bonusId ? (
+              <button className="btn block bonus-card" onClick={() => nav(`/s/tests/${bonusId}`)}>{Icon.gift(18)} 단어 보너스 세션 열림</button>
+            ) : !wt.passed ? (
+              <div className="tiny muted row" style={{ gap: 4 }}>{Icon.lock(12)} 단어 테스트를 통과하면 단어 보너스 세션이 열려요</div>
+            ) : null)}
+            {isWrong && lastTest && (
               <div className="between small">
                 <span className="muted">최근 테스트 {shortDate(lastTest.created_at)}</span>
                 <b style={{ color: lastTest.score / lastTest.total >= 0.8 ? 'var(--indigo)' : 'var(--orange)' }}>{lastTest.score} / {lastTest.total}점</b>
               </div>
             )}
-            <p className="tiny muted">권장 순서: 암기카드 → 리콜학습 → 테스트</p>
+            <p className="tiny muted">순서: 암기카드(선택) → 리콜학습(선택) → 단어 테스트(매일 필수)</p>
           </div>
 
           <div className="between" style={{ gap: 8, flexWrap: 'wrap' }}>

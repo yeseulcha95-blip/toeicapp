@@ -105,6 +105,11 @@ export default function StudentHomework() {
                   <span className={`tiny ${!isDone(h) && (due.late || due.soon) ? '' : 'muted'}`} style={{ color: !isDone(h) && due.late ? '#c62828' : !isDone(h) && due.soon ? 'var(--orange)' : undefined }}>
                     {h.class_name} · {due.text}
                   </span>
+                  {h.lesson_title && (
+                    <span className="tiny" style={{ display: 'block', color: h.locked ? 'var(--orange)' : 'var(--muted)' }}>
+                      {h.locked ? <>{Icon.lock(12)} 수업 영상을 끝까지 보면 열려요 · {h.lesson_title}</> : <>수업 복습숙제 · {h.lesson_title}</>}
+                    </span>
+                  )}
                   {h.has_answer && (
                     <span className={`tiny hw-answer-tag ${isDone(h) || h.submission ? 'open' : ''}`}>
                       {h.submission ? <>{Icon.unlock(12)} 답지 열림</> : <>{Icon.lock(12)} 인증하면 답지가 열려요</>}
@@ -177,7 +182,17 @@ function HomeworkSheet({ hw, onClose, onDone, preview }: { hw: MyHomework; onClo
         <span className="chip indigo">{hw.class_name}</span>
         <span className={`chip ${due.late && !sub ? 'red' : ''}`}>{due.text}</span>
       </div>
-      {hw.body && <div className="card tight" style={{ background: 'var(--bg)', border: 'none' }}><Linkify text={hw.body} /></div>}
+      {hw.locked && (
+        <div className="lock-note">
+          <span className="answer-lock-ico">{Icon.lock(20)}</span>
+          <span className="grow small">
+            <b style={{ display: 'block' }}>아직 잠겨 있어요</b>
+            수업에 결석했다면 <b>{hw.lesson_title}</b> 영상을 끝까지(90%) 보면 이 숙제가 열려요.
+            {hw.lesson_id && <> <a href={`#/s/lessons/${hw.lesson_id}`}>영상 보러 가기 ›</a></>}
+          </span>
+        </div>
+      )}
+      {hw.body && !hw.locked && <div className="card tight" style={{ background: 'var(--bg)', border: 'none' }}><Linkify text={hw.body} /></div>}
 
       {celebrate && (
         <div className="hw-celebrate" role="status">
@@ -211,7 +226,7 @@ function HomeworkSheet({ hw, onClose, onDone, preview }: { hw: MyHomework; onClo
 
       {hw.has_answer && <AnswerSection hwId={hw.id} unlocked={!!sub} />}
 
-      {editing && (
+      {editing && !hw.locked && (
         <div className="stack" style={{ gap: 10 }}>
           {sub?.status === 'redo' && sub.teacher_comment && (
             <div className="teacher-note redo"><span className="tiny bold">선생님 한마디</span><span className="small">{sub.teacher_comment}</span></div>

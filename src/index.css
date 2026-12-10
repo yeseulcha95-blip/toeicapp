@@ -563,3 +563,26 @@ div.answer-file { cursor: default; }
 .answer-card summary { list-style: none; cursor: pointer; }
 .answer-card summary::-webkit-details-marker { display: none; }
 .answer-card[open] summary { margin-bottom: 10px; }
+
+/* ---------- 16단계: 단어 테스트 · 학습 흐름 ---------- */
+.attempt-dots .dot { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; border: 1px dashed var(--line-strong); color: var(--muted); }
+.attempt-dots .dot.ok { background: #e7f5ee; border: 1px solid transparent; color: var(--ok); }
+.attempt-dots .dot.no { background: #fff1e6; border: 1px solid transparent; color: var(--orange); }
+.bonus-card { border-color: var(--orange); background: #fffaf4; }
+.bonus-card b { display: inline-flex; gap: 6px; align-items: center; }
+.flow-steps { display: flex; gap: 6px; }
+.flow-steps > * { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; background: var(--bg); font-size: 13px; color: var(--ink); text-align: center; }
+.flow-steps .lbl { font-size: 11px; color: var(--muted); }
+.flow-steps .on { background: #e7f5ee; color: var(--ok); font-weight: 700; }
+.flow-steps .need { background: #fff1e6; color: var(--orange); font-weight: 700; }
+.flow-steps .locked { opacity: .55; }
+.word-today { border-color: var(--indigo); }
+.ws-cal .cal-day .m { color: var(--indigo); font-weight: 700; }
+.ws-cal .cal-day.pass .m { color: var(--ok); }
+.ws-cal .cal-day.fail .m { color: #c62828; }
+.ws-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ws-table th, .ws-table td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+.lock-note { display: flex; gap: 10px; align-items: center; padding: 12px; border-radius: 12px; background: #fff7ef; color: var(--ink); }
+.notif-pop { position: absolute; right: 0; top: 44px; width: 340px; max-height: 420px; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(20, 30, 60, .14); z-index: 50; padding: 8px; }
+.notif-item { padding: 10px; border-radius: 10px; font-size: 14px; line-height: 1.45; }
+.notif-item.new { background: #f2f4ff; }

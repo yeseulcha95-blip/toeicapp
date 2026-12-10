@@ -3,7 +3,7 @@ import { GripIcon, useDragReorder } from '../lib/dragReorder'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useSession } from '../lib/session'
-import type { ClassRow, Enrollment } from '../lib/types'
+import type { ClassRow, Enrollment, TeacherNotification } from '../lib/types'
 import { Icon, Modal } from '../components/ui'
 import { errMsg } from '../lib/util'
 
@@ -16,6 +16,49 @@ function useChatUnread() {
     return api.subscribe(load)
   }, [])
   return n
+}
+
+/** 16단계: 선생님 알림 (단어 테스트 응시) */
+function NotificationBell() {
+  const [list, setList] = useState<TeacherNotification[]>([])
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const load = () => api.listNotifications().then(setList).catch(() => {})
+    load()
+    return api.subscribe(load)
+  }, [])
+  const unread = list.filter((n) => !n.read_at).length
+  function toggle() {
+    const next = !open
+    setOpen(next)
+    if (!next && unread) {
+      api.markNotificationsRead().catch(() => {})
+      setList((l) => l.map((n) => ({ ...n, read_at: n.read_at ?? new Date().toISOString() })))
+    }
+  }
+  return (
+    <div style={{ position: 'relative' }}>
+      <button className="icon-btn" aria-label={`알림${unread ? ` ${unread}개` : ''}`} aria-expanded={open} onClick={toggle} style={{ position: 'relative' }}>
+        {Icon.bell(20)}
+        {unread > 0 && <span className="badge" style={{ position: 'absolute', top: 2, right: 0 }}>{unread > 99 ? '99+' : unread}</span>}
+      </button>
+      {open && (
+        <div className="notif-pop" role="dialog" aria-label="알림">
+          <div className="between" style={{ padding: '4px 6px 8px' }}>
+            <b>알림</b>
+            <button className="btn sm ghost" onClick={toggle}>닫기</button>
+          </div>
+          {list.length === 0 && <div className="empty small">아직 알림이 없어요. 학생이 단어 테스트를 보면 여기에 떠요.</div>}
+          {list.map((n) => (
+            <div key={n.id} className={`notif-item ${n.read_at ? '' : 'new'}`}>
+              <div>{n.body.replace(/ \(통과\)$/, '')} {n.passed != null && <span className={`chip ${n.passed ? 'green' : 'orange'}`} style={{ fontSize: 11, padding: '1px 7px' }}>{n.passed ? '통과' : '미달'}</span>}</div>
+              <div className="tiny muted">{new Date(n.created_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' })}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }
 
 export function TeacherHeader() {
@@ -38,6 +81,7 @@ export function TeacherHeader() {
           <NavLink to="/t/chat">채팅·공지{unread > 0 && <span className="badge" style={{ marginLeft: 4 }}>{unread > 99 ? '99+' : unread}</span>}</NavLink>
         </nav>
         <div className="grow" />
+        <NotificationBell />
         <Link to="/s" className="btn sm">{Icon.book(16)} 학생 화면으로 보기</Link>
         <Link to="/settings" className="btn sm">{user?.name}</Link>
       </div>

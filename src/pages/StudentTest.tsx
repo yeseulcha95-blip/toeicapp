@@ -8,6 +8,7 @@ import { errMsg, shortDate } from '../lib/util'
 import { KIND_LABEL, formatSeconds, shuffle } from '../lib/study'
 import { LC_INFO, groupSets, isLc, spokenChoices } from '../lib/lc'
 import { LcAudio, LcScript } from '../components/LcUI'
+import { ExplainBlock } from '../components/Explain'
 
 export function studentTestState(t: Test, mine: Attempt[]) {
   const now = Date.now()
@@ -53,6 +54,7 @@ export default function StudentTest() {
     setErr('')
     try {
       const list = await api.startTest(test.id)
+      if (list.length === 0) return setErr('앱에서 풀 문제는 없어요. 종이 자료로 푼 뒤 아래 해설을 보세요.')
       // LC 세트(Part 3·4)는 섞어도 3문항이 붙어서 순서대로 나와요
       const groups = groupSets(list)
       setQs((test.shuffle ? shuffle(groups) : groups).flat())
@@ -144,6 +146,7 @@ export default function StudentTest() {
           </p>
           {best && <div className="notice small">지금까지 최고 점수 <b>{best.score} / {best.total}</b></div>}
           {err && <div className="error">{err}</div>}
+          {test.bonus_day != null && <div className="tiny bold" style={{ color: 'var(--orange)' }}>Day {test.bonus_day} 단어 보너스 세션 · 하고 싶은 사람만 풀어요</div>}
           <button className="btn primary block" disabled={!st.open} onClick={start}>{st.open ? '시작하기' : st.label}</button>
           {!st.open && mine.length > 0 && (
             <button className="btn block" onClick={() => api.reviewTest(test.id).then((r) => { setReview(r); setResult({ score: mine[0].score, total: mine[0].total }); setPhase('done') }).catch((e) => setErr(errMsg(e)))}>
@@ -151,6 +154,7 @@ export default function StudentTest() {
             </button>
           )}
         </div>
+        <ExplainBlock title="종이 지문 해설 (Part 7)" text={test.paper_note} urls={test.paper_photo_urls} />
       </div>
     )
   }

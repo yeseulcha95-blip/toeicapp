@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { GripIcon, useDragReorder } from '../lib/dragReorder'
 import type { ClassRow, Enrollment, Lesson, LessonAssign, LessonExtension, Question, StudyProgressRow, VideoProgress, Word } from '../lib/types'
+import { ExplainEditor, type EditPhoto } from '../components/Explain'
 import { TeacherHeader } from './TeacherHome'
 import { BankPicker, fromLocal, toLocal } from './TeacherTestEdit'
 import { Bar, Icon, Modal, useToast } from '../components/ui'
@@ -159,6 +160,7 @@ export default function TeacherLessons() {
                   <div key={l.id} data-dnd={`lesson:${l.id}`} className={`test-row ${sel.has(l.id) ? 'on' : ''} ${rowDrag.dragId === l.id ? 'dragging' : ''}`}>
                     <span {...rowDrag.handle(l.id, l.title)}><GripIcon /></span>
                     <span className={`chip ${n ? 'green' : ''}`} style={{ minWidth: 52, justifyContent: 'center' }}>{n ? '적용 중' : '보관'}</span>
+                    {l.kind === 'study' && <span className="chip orange">스터디</span>}
                     <div className="grow" style={{ minWidth: 0, cursor: 'pointer' }} onClick={() => nav(`/t/lessons/${l.id}`)}>
                       <Link to={`/t/lessons/${l.id}`} className="bold test-title">{l.title}</Link>
                       <div className="row tiny muted" style={{ gap: 6, marginTop: 4 }}>
@@ -238,13 +240,16 @@ function ApplyModal({ classes, count, initialClass, already, onClose, onApply }:
 
 function CreateLesson({ onClose, onDone }: { onClose: () => void; onDone: (l: Lesson) => void }) {
   const [title, setTitle] = useState('')
+  const [kind, setKind] = useState<'lesson' | 'study'>('lesson')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   async function go() {
     if (!title.trim()) return setErr('제목을 입력해 주세요.')
     setBusy(true)
     try {
-      onDone(await api.createLesson({ title: title.trim().slice(0, 80) }))
+      const l = await api.createLesson({ title: title.trim().slice(0, 80) })
+      if (kind === 'study') await api.updateLesson(l.id, { kind })
+      onDone({ ...l, kind })
     } catch (e) {
       setErr(errMsg(e))
       setBusy(false)
@@ -254,6 +259,11 @@ function CreateLesson({ onClose, onDone }: { onClose: () => void; onDone: (l: Le
     <Modal title="수업 복습 만들기" onClose={onClose}>
       <p className="small muted" style={{ lineHeight: 1.6 }}>반은 나중에 정해요. 내용을 채운 뒤 목록에서 체크해서 ‘반에 적용’하면 학생들에게 보여요.</p>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); go() }}>
+        <div className="seg" role="tablist">
+          <button type="button" role="tab" aria-selected={kind === 'lesson'} className={kind === 'lesson' ? 'on' : ''} onClick={() => setKind('lesson')}>수업 복습</button>
+          <button type="button" role="tab" aria-selected={kind === 'study'} className={kind === 'study' ? 'on' : ''} onClick={() => setKind('study')}>스터디 세션 (가로 풀기 해설)</button>
+        </div>
+        {kind === 'study' && <p className="tiny muted" style={{ lineHeight: 1.5 }}>현장에서 시간 재고 푼 문제의 해설을 글·사진·영상으로 올려요.</p>}
         <div className="field"><label htmlFor="lt">제목</label><input id="lt" className="input" autoFocus value={title} maxLength={80} placeholder="예: Day 3 수업 복습 · Part 5 품사" onChange={(e) => setTitle(e.target.value)} /></div>
         {err && <div className="error">{err}</div>}
         <button className="btn primary block" disabled={busy}>만들고 내용 채우기</button>
@@ -284,11 +294,14 @@ export function TeacherLessonEdit() {
   const [applying, setApplying] = useState(false)
   const [err, setErr] = useState('')
   const [dirty, setDirty] = useState(false)
+  const [photos, setPhotosRaw] = useState<EditPhoto[]>([])
+  const setPhotos = (f: (p: EditPhoto[]) => EditPhoto[]) => { setPhotosRaw(f); setDirty(true) }
 
   async function load() {
     try {
       const [g, c, e, b, w] = await Promise.all([api.getLesson(id), api.listClasses(), api.listTeacherEnrollments(), api.listQuestions(), api.listWords()])
       setLesson(g.lesson)
+      setPhotosRaw((g.lesson.photos ?? []).map((p, i) => ({ path: p, url: g.lesson.photo_urls?.[i] ?? p })))
       setQs(g.questions)
       setExt(g.extensions)
       setVideo(g.video)
@@ -323,7 +336,7 @@ export function TeacherLessonEdit() {
     if (url && !youtubeId(url) && !isVideoFile(url) && !/^https?:\/\//.test(url)) return setErr('영상 주소는 https:// 로 시작하는 링크로 넣어 주세요.')
     setErr('')
     try {
-      await api.updateLesson(lesson.id, { title: lesson.title.trim().slice(0, 80), body: lesson.body, video_url: url, status: 'published' })
+      await api.updateLesson(lesson.id, { title: lesson.title.trim().slice(0, 80), body: lesson.body, video_url: url, status: 'published', kind: lesson.kind ?? 'lesson', photos: photos.map((p) => p.path) })
       await api.setLessonQuestions(lesson.id, qs.map((q) => q.id))
       setLesson({ ...lesson, video_url: url })
       setDirty(false)
@@ -378,6 +391,10 @@ export function TeacherLessonEdit() {
         {tab === 'content' && (
           <div className="two-col">
             <section className="card stack">
+              <div className="seg" role="tablist">
+                <button role="tab" aria-selected={lesson.kind !== 'study'} className={lesson.kind !== 'study' ? 'on' : ''} onClick={() => set('kind', 'lesson')}>수업 복습</button>
+                <button role="tab" aria-selected={lesson.kind === 'study'} className={lesson.kind === 'study' ? 'on' : ''} onClick={() => set('kind', 'study')}>스터디 세션 (가로 풀기)</button>
+              </div>
               <div className="field"><label htmlFor="et">제목</label><input id="et" className="input" maxLength={80} value={lesson.title} onChange={(e) => set('title', e.target.value)} /></div>
               <div className="field"><label htmlFor="eb">수업 자료 (글, 링크)</label>
                 <textarea id="eb" className="input" rows={8} style={{ height: 'auto', padding: 12, lineHeight: 1.6 }} value={lesson.body} placeholder={'오늘 수업 정리, 숙제, 참고 링크 등을 적어 주세요.\n링크(https://...)는 학생 화면에서 눌러서 열 수 있어요.'} onChange={(e) => set('body', e.target.value)} />
@@ -386,6 +403,8 @@ export function TeacherLessonEdit() {
                 <span className="tiny muted">유튜브는 ‘일부 공개’로 올리면 링크가 있는 학생만 볼 수 있어요. 학생이 앱 안 플레이어로 보면 학생별 시청률이 ‘학생 현황’과 학생 화면에 남아요 (유튜브 링크·mp4). 유튜브 앱으로 따로 보면 기록되지 않아요.</span>
               </div>
               {lesson.video_url.trim() && (yt || isVideoFile(lesson.video_url)) && <VideoPlayer url={lesson.video_url} startAt={0} onProgress={() => {}} />}
+              <ExplainEditor label={lesson.kind === 'study' ? '해설 사진 (가로 풀기 해설지 등)' : '자료 사진 (선택)'} photos={photos} setPhotos={setPhotos} />
+              {lesson.kind !== 'study' && <span className="tiny muted" style={{ lineHeight: 1.5 }}>수업에 출석한 학생은 복습숙제가 바로 열리고, 결석한 학생은 이 영상을 끝까지 봐야 열려요. 숙제는 ‘숙제’ 메뉴에서 이 수업을 골라 내 주세요.</span>}
             </section>
             <section className="card stack">
               <div className="between">

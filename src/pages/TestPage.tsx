@@ -8,9 +8,12 @@ import { speak, speakableWord, stopSpeaking } from '../lib/speech'
 import { errMsg } from '../lib/util'
 import { PosMeaning } from '../components/Pos'
 import { buildDeck, dayHome, dayNumber, dayTitle, formatSeconds, makeChoices, parseDayKey, shortMeaning, shuffle } from '../lib/study'
+import { WT_MAX_ATTEMPTS, WT_PASS, WT_QUESTIONS, WT_SECONDS, wordTestState, type WordTestState } from '../lib/wordTest'
+import type { Test } from '../lib/types'
 
-const PER_QUESTION = 10 // 문항당 제한 시간(초)
-const MAX_QUESTIONS = 20
+// 16단계: Day 단어 테스트는 60문제 · 문제당 5초 · 3번까지 · 90점 통과 (오답노트 테스트는 연습이라 제한 없음)
+const PER_QUESTION = WT_SECONDS
+const MAX_QUESTIONS = WT_QUESTIONS
 
 interface Q {
   word: Word
@@ -35,6 +38,17 @@ export default function TestPage() {
   const [elapsed, setElapsed] = useState(0)
   const [err, setErr] = useState('')
   const startedAt = useRef(0)
+  const isStudent = user?.role === 'student'
+  const [st, setSt] = useState<WordTestState | null>(null)
+  const [bonus, setBonus] = useState<Test[]>([])
+
+  async function loadState() {
+    if (day === 'wrong' || !isStudent) return
+    const [ss, since] = await Promise.all([api.mySessions(), api.wordTestSince().catch(() => null)])
+    const s = wordTestState(ss, day, since)
+    setSt(s)
+    if (s.passed) api.myTests().then((t) => setBonus(t.filter((x) => x.bonus_day === day))).catch(() => {})
+  }
 
   useEffect(() => {
     Promise.all([api.listWords(), api.myProgress()])
@@ -43,11 +57,14 @@ export default function TestPage() {
         setDeck(buildDeck(w, new Map(p.map((x) => [x.word_id, x])), day, null))
       })
       .catch((e) => setErr(errMsg(e)))
+    loadState().catch((e) => setErr(errMsg(e)))
     return () => stopSpeaking()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day])
 
   function start() {
     if (!deck) return
+    if (st?.closed) return
     const words = shuffle(deck).slice(0, MAX_QUESTIONS)
     setQs(words.map((w) => ({ word: w, choices: makeChoices(w, pool) })))
     setAnswers([])
@@ -98,6 +115,7 @@ export default function TestPage() {
     api
       .saveProgressMany(qs.map((x) => ({ word_id: x.word.id, in_wrong_note: wrongIds.includes(x.word.id) })))
       .then(() => api.saveSession({ day: dayNumber(day), mode: 'test', score, total: qs.length, wrong_word_ids: wrongIds, wrong_count: wrongIds.length, seconds }))
+      .then(() => loadState())
       .catch((e) => toast.show(`기록 저장 실패: ${errMsg(e)}`))
   }
 
@@ -118,12 +136,27 @@ export default function TestPage() {
       <div className="mobile">
         {header}
         <div className="card stack">
-          <div className="bold" style={{ fontSize: 20 }}>뜻 고르기 테스트</div>
-          <div className="stat-row"><span>문항 <b>{n}</b></span><span>문항당 <b>{PER_QUESTION}초</b></span></div>
+          <div className="between">
+            <div className="bold" style={{ fontSize: 20 }}>{day === 'wrong' ? '오답 테스트' : '단어 테스트'}</div>
+            {day !== 'wrong' && <span className="chip orange">매일 필수</span>}
+          </div>
+          <div className="stat-row">
+            <span>문항 <b>{n}</b></span><span>문항당 <b>{PER_QUESTION}초</b></span>
+            {day !== 'wrong' && <><span>통과 <b>{WT_PASS}점</b></span><span>기회 <b>{WT_MAX_ATTEMPTS}번</b></span></>}
+          </div>
+          {st && <AttemptDots st={st} />}
           <p className="small muted" style={{ lineHeight: 1.6 }}>
             영어 단어를 보고 알맞은 뜻을 4개 중에서 고르세요. 시간이 지나면 틀린 것으로 처리되고, 이전 문항으로는 돌아갈 수 없어요. 틀린 단어는 오답노트에 자동으로 모여요.
+            {day !== 'wrong' && ` ${WT_PASS}점 이상이면 통과이고, 통과하면 단어 보너스 세션이 열려요. 응시하면 선생님께 점수가 전달돼요.`}
           </p>
-          <button className="btn primary block" onClick={start}>시작하기</button>
+          {st?.passed ? (
+            <div className="notice">이미 통과했어요 (최고 {st.best}점). 보너스 세션을 풀어 보세요!</div>
+          ) : st?.closed ? (
+            <div className="error">{WT_MAX_ATTEMPTS}번을 모두 봤어요. 오답노트로 복습하고 선생님께 말씀드려 주세요.</div>
+          ) : (
+            <button className="btn primary block" onClick={start}>{st && st.used ? `다시 보기 (${st.left}번 남음)` : '시작하기'}</button>
+          )}
+          {st?.passed && bonus.map((b) => <button key={b.id} className="btn orange block" onClick={() => nav(`/s/tests/${b.id}`)}>{Icon.gift(18)} {b.title}</button>)}
         </div>
         {user?.role !== 'student' && <div className="notice">선생님 계정으로 미리 보기 중이라 결과는 저장되지 않아요.</div>}
       </div>
@@ -134,14 +167,24 @@ export default function TestPage() {
     const wrongQs = qs.filter((x, k) => answers[k] !== x.word.id)
     const score = qs.length - wrongQs.length
     const pct = Math.round((score / qs.length) * 100)
+    const ok = pct >= WT_PASS
     return (
       <div className="mobile">
         {header}
         <div className="card center stack">
           <div className="small muted">점수</div>
-          <div style={{ fontSize: 44, fontWeight: 800, color: pct >= 80 ? 'var(--indigo)' : 'var(--orange)' }}>{score} / {qs.length}</div>
-          <div className="small muted">정답률 {pct}% · {formatSeconds(elapsed)}</div>
+          <div style={{ fontSize: 44, fontWeight: 800, color: ok ? 'var(--indigo)' : 'var(--orange)' }}>{pct}점</div>
+          <div className="small muted">{score} / {qs.length} 정답 · {formatSeconds(elapsed)}</div>
+          {day !== 'wrong' && <div className={`chip ${ok ? 'green' : 'orange'}`} style={{ alignSelf: 'center', fontSize: 14, padding: '5px 12px' }}>{ok ? '통과! 🎉' : `통과 기준 ${WT_PASS}점`}</div>}
+          {st && <AttemptDots st={st} />}
         </div>
+        {ok && bonus.length > 0 && (
+          <div className="card stack bonus-card">
+            <b>{Icon.gift(18)} 단어 보너스 세션이 열렸어요</b>
+            <span className="small muted">하고 싶은 사람만 더 풀어 보는 추가 문제예요.</span>
+            {bonus.map((b) => <button key={b.id} className="btn orange block" onClick={() => nav(`/s/tests/${b.id}`)}>{b.title}</button>)}
+          </div>
+        )}
         {wrongQs.length > 0 ? (
           <div className="word-list">
             <div className="word-item small bold muted">틀린 단어 {wrongQs.length}개 · 오답노트에 저장했어요</div>
@@ -166,7 +209,7 @@ export default function TestPage() {
           <div className="notice">전부 맞혔어요! 👏</div>
         )}
         {wrongQs.length > 0 && <button className="btn orange block" onClick={() => nav('/s/day/wrong/cards')}>오답 학습하기</button>}
-        <button className="btn block" onClick={start}>다시 테스트</button>
+        {(day === 'wrong' || (!st?.closed)) && <button className="btn block" onClick={start}>다시 테스트{st ? ` (${st.left}번 남음)` : ''}</button>}
         <button className="btn ghost block" onClick={() => nav(dayHome(day))}>{dayTitle(day)} 목록으로</button>
         {toast.node}
       </div>
@@ -208,6 +251,19 @@ export default function TestPage() {
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+/** 3번 기회 중 몇 번 봤는지: ● 통과 / ● 미달 / ○ 남음 */
+function AttemptDots({ st }: { st: WordTestState }) {
+  return (
+    <div className="row attempt-dots" style={{ gap: 6, justifyContent: 'center' }} aria-label={`${WT_MAX_ATTEMPTS}번 중 ${st.used}번 응시`}>
+      {Array.from({ length: WT_MAX_ATTEMPTS }, (_, i) => {
+        const a = st.attempts[st.attempts.length - 1 - i]
+        const p = a ? Math.round((a.score * 100) / (a.total || 1)) : null
+        return <span key={i} className={`dot ${p == null ? '' : p >= WT_PASS ? 'ok' : 'no'}`}>{p == null ? `${i + 1}회` : `${p}점`}</span>
+      })}
     </div>
   )
 }

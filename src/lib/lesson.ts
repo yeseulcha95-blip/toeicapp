@@ -16,9 +16,11 @@ export function dueInfo(due: string | null, done: boolean): { text: string; tone
   return { text: `마감 ${d}`, tone: '' }
 }
 
-/** 수업 하나를 다 했는지: 영상(있으면) 완료 + 스터디(있으면) 모두 통과 */
+/** 수업 하나를 다 했는지: 영상(있고, 결석했으면) 완료 + 스터디(있으면) 모두 통과
+ *  16단계: 수업에 출석한 학생은 영상이 선택이에요. 스터디 세션(해설)은 읽기만 하면 돼요. */
 export function lessonDone(l: LessonSummary) {
-  const videoOk = !l.video_url || !!l.video?.completed
+  if (l.kind === 'study') return true
+  const videoOk = !l.video_url || !!l.attended || !!l.video?.completed
   const studyOk = l.qTotal === 0 || l.qCleared >= l.qTotal
   return videoOk && studyOk
 }

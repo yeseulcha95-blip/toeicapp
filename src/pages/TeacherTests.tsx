@@ -187,7 +187,7 @@ export default function TeacherTests() {
                     <span {...rowDrag.handle(t.id, t.title)}><GripIcon /></span>
                     <span className={`chip ${st.cls}`} style={{ minWidth: 52, justifyContent: 'center' }}>{st.label}</span>
                     <div className="grow" style={{ minWidth: 0 }}>
-                      <Link to={`/t/tests/${t.id}`} className="bold test-title">{t.title}</Link>
+                      <Link to={`/t/tests/${t.id}`} className="bold test-title">{t.title}</Link>{t.bonus_day != null && <span className="chip orange" style={{ marginLeft: 6, fontSize: 11, padding: '1px 7px' }}>Day {t.bonus_day} 보너스</span>}
                       <div className="row tiny muted" style={{ gap: 6, marginTop: 4 }}>
                         <span>{t.q_count ?? 0}문항</span>
                         <span>· {shortDate(t.created_at)}</span>
