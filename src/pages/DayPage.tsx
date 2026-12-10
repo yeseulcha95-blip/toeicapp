@@ -154,31 +154,31 @@ export default function DayPage() {
               const open = showAll || opened.has(w.id)
               return (
                 <div key={w.id} className="word-item">
-                  <span className={`dot ${p?.status ?? 'none'}`} aria-label={p?.status === 'known' ? '알아요' : p?.status === 'unknown' ? '몰라요' : '아직 안 봄'} />
                   <button
-                    type="button"
-                    className="grow word-reveal"
-                    aria-expanded={open}
-                    aria-label={open ? `${w.word} 뜻 가리기` : `${w.word} 뜻 보기`}
-                    onClick={() => !showAll && toggleOpen(w.id)}
-                  >
-                    <span className="w">{w.word}</span>
-                    {open ? (
-                      <span className="m">
-                        <PosMeaning pos={w.pos} meaning={w.meaning} pos2={w.pos2} meaning2={w.meaning2} />
-                      </span>
-                    ) : (
-                      <span className="m hidden-meaning">눌러서 뜻 보기</span>
-                    )}
-                  </button>
-                  <button
-                    className="icon-btn"
+                    className="icon-btn word-star"
                     aria-label={p?.starred ? `${w.word} 별표 빼기` : `${w.word} 별표 하기`}
                     aria-pressed={!!p?.starred}
                     style={{ color: p?.starred ? 'var(--orange)' : 'var(--line-strong)' }}
                     onClick={() => toggleStar(w)}
                   >
                     {Icon.star(20, !!p?.starred)}
+                  </button>
+                  <button
+                    type="button"
+                    className={`grow word-flip ${open ? 'open' : ''}`}
+                    aria-expanded={open}
+                    aria-label={open ? `${w.word} 뜻 가리기` : `${w.word} 뜻 보기`}
+                    onClick={() => !showAll && toggleOpen(w.id)}
+                  >
+                    <span className="face front" aria-hidden={open}>
+                      <span className="w">{w.word}</span>
+                    </span>
+                    <span className="face back" aria-hidden={!open}>
+                      <span className="tiny muted">{w.word}</span>
+                      <span className="m">
+                        <PosMeaning pos={w.pos} meaning={w.meaning} pos2={w.pos2} meaning2={w.meaning2} />
+                      </span>
+                    </span>
                   </button>
                   {isWrong && (
                     <button className="btn sm" onClick={() => removeFromNote(w)}>
