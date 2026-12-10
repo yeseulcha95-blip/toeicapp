@@ -51,7 +51,7 @@ export function HomeworkRow({ h, onOpen, showLesson = true }: { h: MyHomework; o
       <span className={`hw-check ${done ? 'on' : ''}`} aria-hidden="true">{done ? Icon.check(18) : h.locked ? Icon.lock(18) : Icon.camera(18)}</span>
       <span className="grow" style={{ textAlign: 'left' }}>
         <span className="bold" style={{ display: 'block', fontSize: 16 }}>{h.title}</span>
-        <span className={`tiny ${!done && (due.late || due.soon) ? '' : 'muted'}`} style={{ color: !done && due.late ? '#c62828' : !done && due.soon ? 'var(--orange)' : undefined }}>
+        <span className={`tiny ${!done && (due.late || due.soon) ? '' : 'muted'}`} style={{ color: !done && due.late ? 'var(--red)' : !done && due.soon ? 'var(--orange)' : undefined }}>
           {h.class_name} · {due.text}
         </span>
         {h.locked ? (

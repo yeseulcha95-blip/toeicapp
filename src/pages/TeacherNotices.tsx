@@ -144,7 +144,7 @@ export function TeacherNoticePanel({ onChange }: { onChange?: () => void }) {
                     <button className="btn sm ghost" onClick={() => setReaders(a)}>읽음 <b style={{ marginLeft: 4 }}>{a.read_count}/{a.total}</b></button>
                     <span className="row" style={{ gap: 4 }}>
                       <button className="btn sm ghost" onClick={async () => { try { await api.updateAnnouncement(a.id, { pinned: !a.pinned }); await load() } catch (e) { toast.show(errMsg(e)) } }}>{a.pinned ? '고정 풀기' : '고정'}</button>
-                      <button className="btn sm ghost" style={{ color: 'var(--orange)' }} onClick={() => setDel(a)}>삭제</button>
+                      <button className="btn sm ghost" style={{ color: 'var(--red)' }} onClick={() => setDel(a)}>삭제</button>
                     </span>
                   </div>
                 }

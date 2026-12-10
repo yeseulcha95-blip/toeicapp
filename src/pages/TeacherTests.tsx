@@ -145,7 +145,7 @@ export default function TeacherTests() {
                 {view.kind === 'folder' && (
                   <>
                     <button className="btn sm ghost" onClick={() => setModal({ rename: folders.find((f) => f.id === view.id)! })}>이름 바꾸기</button>
-                    <button className="btn sm ghost" style={{ color: 'var(--orange)' }} onClick={() => setModal({ delFolder: folders.find((f) => f.id === view.id)! })}>폴더 삭제</button>
+                    <button className="btn sm ghost" style={{ color: 'var(--red)' }} onClick={() => setModal({ delFolder: folders.find((f) => f.id === view.id)! })}>폴더 삭제</button>
                   </>
                 )}
                 {view.kind === 'class' && <Link className="btn sm ghost" to={`/t/class/${view.id}`}>반 화면 ›</Link>}
@@ -163,7 +163,7 @@ export default function TeacherTests() {
               <button className="btn sm" disabled={!sel.size} onClick={() => setModal('folder')}>폴더에 추가</button>
               {view.kind === 'class' && <button className="btn sm" disabled={!sel.size} onClick={() => run(() => api.removeTestsFromClass([...sel], view.id), '이 반에서 뺐어요')}>이 반에서 빼기</button>}
               {view.kind === 'folder' && <button className="btn sm" disabled={!sel.size} onClick={() => run(() => api.removeTestsFromFolder([...sel], view.id), '폴더에서 뺐어요')}>폴더에서 빼기</button>}
-              <button className="btn sm ghost" style={{ color: 'var(--orange)' }} disabled={!sel.size} onClick={() => setModal('delete')}>삭제</button>
+              <button className="btn sm ghost" style={{ color: 'var(--red)' }} disabled={!sel.size} onClick={() => setModal('delete')}>삭제</button>
               <input
                 type="checkbox"
                 className="big-check"
@@ -245,7 +245,7 @@ export default function TeacherTests() {
       {modal === 'delete' && (
         <Modal title="테스트 삭제" onClose={() => setModal(null)}>
           <p style={{ lineHeight: 1.6 }}><b>{selected.map((t) => t.title).join(', ')}</b><br />{selected.length}개 테스트와 학생들의 응시 기록이 모두 지워지고 되돌릴 수 없어요. 문제 은행의 문제는 남아요.</p>
-          <button className="btn orange block" onClick={() => run(async () => { for (const t of selected) await api.deleteTest(t.id) }, `${selected.length}개 삭제했어요`)}>삭제하기</button>
+          <button className="btn danger-fill block" onClick={() => run(async () => { for (const t of selected) await api.deleteTest(t.id) }, `${selected.length}개 삭제했어요`)}>삭제하기</button>
           <button className="btn block" onClick={() => setModal(null)}>취소</button>
         </Modal>
       )}
@@ -258,7 +258,7 @@ export default function TeacherTests() {
       {modal && typeof modal === 'object' && 'delFolder' in modal && (
         <Modal title="폴더 삭제" onClose={() => setModal(null)}>
           <p style={{ lineHeight: 1.6 }}><b>{modal.delFolder.name}</b> 폴더만 지워요. 안에 있던 테스트와 반 배정은 그대로 남아요.</p>
-          <button className="btn orange block" onClick={() => run(async () => { await api.deleteTestFolder(modal.delFolder.id); go({ kind: 'all' }) }, '폴더를 지웠어요')}>폴더 삭제</button>
+          <button className="btn danger-fill block" onClick={() => run(async () => { await api.deleteTestFolder(modal.delFolder.id); go({ kind: 'all' }) }, '폴더를 지웠어요')}>폴더 삭제</button>
           <button className="btn block" onClick={() => setModal(null)}>취소</button>
         </Modal>
       )}

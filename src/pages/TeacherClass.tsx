@@ -331,7 +331,7 @@ export default function TeacherClass() {
         )}
 
         <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <button className="btn sm ghost" style={{ color: 'var(--orange)' }} onClick={() => setModal('delete')}>이 반 삭제</button>
+          <button className="btn sm ghost" style={{ color: 'var(--red)' }} onClick={() => setModal('delete')}>이 반 삭제</button>
         </div>
       </main>
 
@@ -377,7 +377,7 @@ export default function TeacherClass() {
             <b>{cls.name}</b> 을 삭제하면 이 반의 학생 명단과 수강 이력이 모두 지워지고 되돌릴 수 없어요. 학생 계정 자체는 남아요.
           </p>
           <button
-            className="btn orange block"
+            className="btn danger-fill block"
             onClick={async () => {
               try {
                 await api.deleteClass(cls.id)
@@ -395,14 +395,14 @@ export default function TeacherClass() {
 
       {modal && typeof modal === 'object' && (
         <Modal title="퇴원 확인" onClose={() => setModal(null)}>
-          <div className="notice" style={{ background: 'var(--orange-soft)', color: 'var(--ink)' }}>
+          <div className="notice" style={{ background: 'var(--red-soft)', color: 'var(--ink)' }}>
             <b>{modal.withdraw.map((e) => e.student?.name).join(', ')}</b> 학생을 퇴원 처리할까요?
           </div>
           <p className="small muted" style={{ lineHeight: 1.6 }}>
             퇴원하면 반 목록에서 빠지고 단어장에 더 이상 접근할 수 없어요. 학습 기록은 삭제되고, 회원 정보와 수강 이력만 마지막 수강일로부터 2년간 남아요. 나중에 다시 등록하면 ‘이전 수강생’으로 표시돼요.
           </p>
           <button
-            className="btn orange block"
+            className="btn danger-fill block"
             onClick={() => {
               const list = modal.withdraw
               setModal(null)
@@ -572,7 +572,7 @@ function TermResetModal({ cls, active, stats, resets, onClose, onDone }: {
         <input id="tc" className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder={cls.name} />
       </div>
       {err && <div className="error">{err}</div>}
-      <button className="btn orange block" disabled={!ok || busy || active.length === 0} onClick={go}>
+      <button className="btn danger-fill block" disabled={!ok || busy || active.length === 0} onClick={go}>
         {busy ? '처리 중…' : '단어 학습 상태 초기화'}
       </button>
       <button className="btn block" onClick={onClose}>취소</button>
