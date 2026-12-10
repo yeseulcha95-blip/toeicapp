@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
-import { useSession } from '../lib/session'
 import type { Homework, HomeworkAnswer, HomeworkSubmission, MyHomework } from '../lib/types'
 import { AnswerKeyView } from '../components/AnswerKey'
-import { BackButton, Icon, Modal, useToast } from '../components/ui'
+import { Icon, Modal, useToast } from '../components/ui'
 import { PhotoStrip, PhotoViewer } from '../components/PhotoViewer'
 import { Linkify } from './StudentLessons'
 import { uploadPhotoFile } from '../lib/photo'
@@ -40,94 +39,39 @@ export function HwBadge({ sub, due_at, big }: { sub: HomeworkSubmission | null; 
   )
 }
 
-/** 학생: 숙제 인증 탭 */
-export default function StudentHomework() {
-  const { user } = useSession()
-  const [list, setList] = useState<MyHomework[] | null>(null)
-  const [err, setErr] = useState('')
-  const [tab, setTab] = useState<'todo' | 'done'>('todo')
-  const [open, setOpen] = useState<MyHomework | null>(null)
+/** 숙제 끝냈는지: 인증했고 '다시 제출'이 아니면 */
+export const hwIsDone = (h: MyHomework) => !!h.submission && h.submission.status !== 'redo'
 
-  const load = useCallback(async () => {
-    try {
-      const l = await api.myHomework()
-      setList(l)
-      setOpen((o) => (o ? l.find((x) => x.id === o.id) ?? null : o))
-    } catch (e) {
-      setErr(errMsg(e))
-    }
-  }, [])
-  useEffect(() => {
-    load()
-  }, [load])
-
-  const isDone = (h: MyHomework) => !!h.submission && h.submission.status !== 'redo'
-  const todo = (list ?? []).filter((h) => !isDone(h))
-  const done = (list ?? []).filter(isDone)
-  const shown = tab === 'todo' ? todo : done
-
+/** 숙제 한 줄 (수업 복습 화면 안에서 써요). 누르면 숙제 보기·인증·답지 창이 열려요 */
+export function HomeworkRow({ h, onOpen, showLesson = true }: { h: MyHomework; onOpen: (h: MyHomework) => void; showLesson?: boolean }) {
+  const due = hwDue(h)
+  const done = hwIsDone(h)
   return (
-    <div className="mobile">
-      <div className="row">
-        <BackButton to="/s" />
-        <h1 style={{ fontSize: 18, fontWeight: 800 }}>숙제 인증</h1>
-      </div>
-      {user?.role === 'teacher' && <div className="notice">미리보기예요. 학생은 여기서 숙제를 사진으로 인증해요. 숙제는 ‘숙제’ 메뉴에서 내요.</div>}
-      {err && <div className="error">{err}</div>}
-      {!list && !err && <div className="muted center">불러오는 중…</div>}
-      {list && (
-        <>
-          <div className="small muted">숙제를 하고 사진을 찍어 올리면 바로 <b style={{ color: 'var(--ok)' }}>완료</b>로 바뀌어요.</div>
-          <div className="seg" role="tablist">
-            <button role="tab" aria-selected={tab === 'todo'} className={tab === 'todo' ? 'on' : ''} onClick={() => setTab('todo')}>해야 할 숙제 {todo.length}</button>
-            <button role="tab" aria-selected={tab === 'done'} className={tab === 'done' ? 'on' : ''} onClick={() => setTab('done')}>완료 {done.length}</button>
-          </div>
-          {shown.length === 0 && (
-            <div className="card center stack" style={{ padding: 28, gap: 6 }}>
-              {tab === 'todo' ? (
-                <>
-                  <span className="hw-check big">{Icon.check(28)}</span>
-                  <b>남은 숙제가 없어요</b>
-                  <span className="small muted">{list.length ? '모든 숙제를 인증했어요. 잘했어요!' : '선생님이 숙제를 내면 여기에 나타나요.'}</span>
-                </>
-              ) : (
-                <span className="small muted">아직 인증한 숙제가 없어요.</span>
-              )}
-            </div>
-          )}
-          {shown.map((h) => {
-            const due = hwDue(h)
-            return (
-              <button key={h.id} type="button" className={`card hw-item ${isDone(h) ? 'is-done' : ''}`} onClick={() => setOpen(h)}>
-                <span className={`hw-check ${isDone(h) ? 'on' : ''}`} aria-hidden="true">{isDone(h) ? Icon.check(18) : Icon.camera(18)}</span>
-                <span className="grow" style={{ textAlign: 'left' }}>
-                  <span className="bold" style={{ display: 'block', fontSize: 16 }}>{h.title}</span>
-                  <span className={`tiny ${!isDone(h) && (due.late || due.soon) ? '' : 'muted'}`} style={{ color: !isDone(h) && due.late ? '#c62828' : !isDone(h) && due.soon ? 'var(--orange)' : undefined }}>
-                    {h.class_name} · {due.text}
-                  </span>
-                  {h.lesson_title && (
-                    <span className="tiny" style={{ display: 'block', color: h.locked ? 'var(--orange)' : 'var(--muted)' }}>
-                      {h.locked ? <>{Icon.lock(12)} 수업 영상을 끝까지 보면 열려요 · {h.lesson_title}</> : <>수업 복습숙제 · {h.lesson_title}</>}
-                    </span>
-                  )}
-                  {h.has_answer && (
-                    <span className={`tiny hw-answer-tag ${isDone(h) || h.submission ? 'open' : ''}`}>
-                      {h.submission ? <>{Icon.unlock(12)} 답지 열림</> : <>{Icon.lock(12)} 인증하면 답지가 열려요</>}
-                    </span>
-                  )}
-                </span>
-                <HwBadge sub={h.submission} due_at={h.due_at} />
-              </button>
-            )
-          })}
-        </>
-      )}
-      {open && <HomeworkSheet hw={open} onClose={() => setOpen(null)} onDone={load} preview={user?.role === 'teacher'} />}
-    </div>
+    <button type="button" className={`card hw-item ${done ? 'is-done' : ''}`} onClick={() => onOpen(h)}>
+      <span className={`hw-check ${done ? 'on' : ''}`} aria-hidden="true">{done ? Icon.check(18) : h.locked ? Icon.lock(18) : Icon.camera(18)}</span>
+      <span className="grow" style={{ textAlign: 'left' }}>
+        <span className="bold" style={{ display: 'block', fontSize: 16 }}>{h.title}</span>
+        <span className={`tiny ${!done && (due.late || due.soon) ? '' : 'muted'}`} style={{ color: !done && due.late ? '#c62828' : !done && due.soon ? 'var(--orange)' : undefined }}>
+          {h.class_name} · {due.text}
+        </span>
+        {h.locked ? (
+          <span className="tiny" style={{ display: 'block', color: 'var(--orange)' }}>{Icon.lock(12)} 수업 영상을 끝까지 보면 열려요{showLesson && h.lesson_title ? ` · ${h.lesson_title}` : ''}</span>
+        ) : showLesson && h.lesson_title ? (
+          <span className="tiny muted" style={{ display: 'block' }}>수업 복습숙제 · {h.lesson_title}</span>
+        ) : null}
+        {h.has_answer && (
+          <span className={`tiny hw-answer-tag ${h.submission ? 'open' : ''}`}>
+            {h.submission ? <>{Icon.unlock(12)} 답지 열림</> : <>{Icon.lock(12)} 인증하면 답지가 열려요</>}
+          </span>
+        )}
+      </span>
+      <HwBadge sub={h.submission} due_at={h.due_at} />
+    </button>
   )
 }
 
-function HomeworkSheet({ hw, onClose, onDone, preview }: { hw: MyHomework; onClose: () => void; onDone: () => Promise<void>; preview: boolean }) {
+/** 숙제 보기 · 사진 인증 · 답지 (수업 복습 화면에서 열어요) */
+export function HomeworkSheet({ hw, onClose, onDone, preview }: { hw: MyHomework; onClose: () => void; onDone: () => Promise<void>; preview: boolean }) {
   const toast = useToast()
   const sub = hw.submission
   const [editing, setEditing] = useState(!sub || sub.status === 'redo')

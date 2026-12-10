@@ -801,7 +801,7 @@ export function createSupabaseApi(url: string, key: string): Api {
           class_name: enr.find((e) => e.class_id === h.class_id)?.class?.name ?? '',
           submission: sub ? { ...sub, photo_urls: sub.photos.map((p) => urls.get(p) ?? '') } : null,
           lesson_title: l?.title,
-          locked: !!l && !l.attended && !!l.video_url && !l.video?.completed,
+          locked: !sub && !!l && !l.attended && !!l.video_url && !l.video?.completed,
         }
       })
     },
