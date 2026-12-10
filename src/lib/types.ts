@@ -276,6 +276,8 @@ export interface LessonAssign {
 
 export interface Lesson {
   id: string
+  /** 선생님 목록용: 영상 시청 완료한 학생 수 */
+  video_done?: number
   sort_order?: number | null
   /** 예전 방식(수업 하나에 반 하나)의 반. 새로 만든 수업은 비어 있어요 */
   class_id: string | null

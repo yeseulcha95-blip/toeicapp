@@ -5,7 +5,7 @@ import { GripIcon, useDragReorder } from '../lib/dragReorder'
 import type { ClassRow, Enrollment, Lesson, LessonAssign, LessonExtension, Question, StudyProgressRow, VideoProgress, Word } from '../lib/types'
 import { TeacherHeader } from './TeacherHome'
 import { BankPicker, fromLocal, toLocal } from './TeacherTestEdit'
-import { Icon, Modal, useToast } from '../components/ui'
+import { Bar, Icon, Modal, useToast } from '../components/ui'
 import { QuestionCard } from '../components/QuestionUI'
 import { VideoPlayer, isVideoFile, mmss, youtubeId } from '../components/VideoPlayer'
 import { lessonDateLabel } from './StudentLessons'
@@ -162,7 +162,7 @@ export default function TeacherLessons() {
                     <div className="grow" style={{ minWidth: 0, cursor: 'pointer' }} onClick={() => nav(`/t/lessons/${l.id}`)}>
                       <Link to={`/t/lessons/${l.id}`} className="bold test-title">{l.title}</Link>
                       <div className="row tiny muted" style={{ gap: 6, marginTop: 4 }}>
-                        <span>{l.video_url ? '영상 있음' : '영상 없음'}</span>
+                        <span>{l.video_url ? <>영상 시청 완료 <b style={{ color: 'var(--indigo)' }}>{l.video_done ?? 0}명</b></> : '영상 없음'}</span>
                         <span>· 만든 날 {shortDate(l.created_at)}</span>
                         {here && <span>· 수업 {lessonDateLabel(here.lesson_date)} · 영상 마감 {dueLabel(here.video_due)}</span>}
                         {(l.assigns ?? []).map((a) => <span key={a.class_id} className="chip indigo">{className(a.class_id)}</span>)}
@@ -383,7 +383,7 @@ export function TeacherLessonEdit() {
                 <textarea id="eb" className="input" rows={8} style={{ height: 'auto', padding: 12, lineHeight: 1.6 }} value={lesson.body} placeholder={'오늘 수업 정리, 숙제, 참고 링크 등을 적어 주세요.\n링크(https://...)는 학생 화면에서 눌러서 열 수 있어요.'} onChange={(e) => set('body', e.target.value)} />
               </div>
               <div className="field"><label htmlFor="ev">수업 영상 링크</label><input id="ev" className="input" value={lesson.video_url} placeholder="유튜브 링크 (https://youtu.be/...) 또는 영상 파일(.mp4) 주소" onChange={(e) => set('video_url', e.target.value)} />
-                <span className="tiny muted">유튜브는 ‘일부 공개’로 올리면 링크가 있는 학생만 볼 수 있어요. 시청 기록은 유튜브 링크와 mp4 파일에서 남아요.</span>
+                <span className="tiny muted">유튜브는 ‘일부 공개’로 올리면 링크가 있는 학생만 볼 수 있어요. 학생이 앱 안 플레이어로 보면 학생별 시청률이 ‘학생 현황’과 학생 화면에 남아요 (유튜브 링크·mp4). 유튜브 앱으로 따로 보면 기록되지 않아요.</span>
               </div>
               {lesson.video_url.trim() && (yt || isVideoFile(lesson.video_url)) && <VideoPlayer url={lesson.video_url} startAt={0} onProgress={() => {}} />}
             </section>
@@ -491,7 +491,15 @@ function StudentsTab({ lesson, students, cname, multi, qCount, video, study, ext
   const doneCount = rows.filter((r) => r.videoDone && (qCount === 0 || r.sc >= qCount)).length
   return (
     <section className="stack">
-      <div className="small muted">복습 완료 {doneCount}/{rows.length}명 · 영상은 90% 이상 보면 완료</div>
+      <div className="report-stats" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
+        <div className="stat"><span className="tiny muted">복습 완료</span><b>{doneCount}/{rows.length}명</b></div>
+        {lesson.video_url && (
+          <>
+            <div className="stat"><span className="tiny muted">영상 시청 완료</span><b>{rows.filter((r) => r.v?.completed).length}/{rows.length}명</b><span className="tiny muted">90% 이상 보면 완료</span></div>
+            <div className="stat"><span className="tiny muted">평균 시청률</span><b>{rows.length ? Math.round(rows.reduce((s, r) => s + (r.v?.completed ? 100 : r.v ? videoPct(r.v.watched_seconds, r.v.duration) : 0), 0) / rows.length) : 0}%</b><span className="tiny muted">안 본 학생 {rows.filter((r) => !r.v).length}명</span></div>
+          </>
+        )}
+      </div>
       <div className="table-wrap">
         <table className="list">
           <thead><tr><th>이름</th>{multi && <th>반</th>}{lesson.video_url && <><th>영상 시청</th><th>본 시간</th></>}{qCount > 0 && <th>스터디</th>}<th>마감</th><th /></tr></thead>
@@ -502,8 +510,21 @@ function StudentsTab({ lesson, students, cname, multi, qCount, video, study, ext
                 {multi && <td className="muted">{cname(a.class_id)}</td>}
                 {lesson.video_url && (
                   <>
-                    <td>{v?.completed ? <span className="chip green">완료</span> : v ? `${videoPct(v.watched_seconds, v.duration)}%` : <span className="muted">안 봄</span>}</td>
-                    <td className="muted">{v ? `${mmss(v.watched_seconds)} / ${mmss(v.duration)}` : '-'}</td>
+                    <td style={{ minWidth: 150 }}>
+                      {v ? (
+                        <div className="stack" style={{ gap: 4 }}>
+                          <span className="row" style={{ gap: 6 }}>
+                            <b style={{ color: v.completed ? 'var(--ok)' : 'var(--indigo)' }}>{v.completed ? 100 : videoPct(v.watched_seconds, v.duration)}%</b>
+                            {v.completed && <span className="chip green">완료</span>}
+                          </span>
+                          <Bar value={v.completed ? 100 : videoPct(v.watched_seconds, v.duration)} thin color={v.completed ? 'var(--ok)' : undefined} />
+                        </div>
+                      ) : <span className="muted">안 봄</span>}
+                    </td>
+                    <td className="muted">
+                      {v ? `${mmss(v.watched_seconds)} / ${mmss(v.duration)}` : '-'}
+                      {v && <div className="tiny">마지막 {new Date(v.updated_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' })}</div>}
+                    </td>
                   </>
                 )}
                 {qCount > 0 && <td>{sc >= qCount ? <span className="chip green">통과 {sc}/{qCount}</span> : `${sc}/${qCount}`}{tries > 0 && <span className="tiny muted"> · {tries}번 풀이</span>}</td>}
