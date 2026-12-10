@@ -511,3 +511,21 @@ a.chip { text-decoration: none; }
 body.dnd-active, body.dnd-active * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
 .test-row .drag-handle { margin: -6px -4px -6px -10px; }
 .side-item .drag-handle { width: 24px; height: 28px; margin: -4px 0; }
+/* 전체 학생: 반 필터 (반 이름별 한 줄 + 요일 알약) */
+.class-filter { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 6px 16px; }
+.cf-row { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; }
+.cf-row + .cf-row { border-top: 1px solid #eef0f4; }
+.cf-name { font-weight: 800; font-size: 14px; }
+.cf-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.cf-search { justify-self: end; }
+.pill { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 999px; padding: 6px 8px 6px 14px; font: inherit; font-size: 14px; background: #fff; color: var(--ink); cursor: pointer; }
+.pill b { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #eef0f6; font-size: 12.5px; color: #555; }
+.pill.has b { background: var(--indigo); color: #fff; }
+.pill.zero { color: #9aa0ae; }
+.pill:hover { border-color: var(--indigo); }
+.pill.on { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+.pill.on b { background: #fff; color: var(--indigo); }
+@media (max-width: 720px) {
+  .cf-row { grid-template-columns: 1fr; gap: 6px; }
+  .cf-search { justify-self: stretch; grid-row: 1; }
+}

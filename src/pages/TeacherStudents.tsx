@@ -131,22 +131,45 @@ export default function TeacherStudents() {
           <div className="stat"><span className="tiny muted">반 미배정</span><b>{rows.filter((r) => r.active.length === 0).length}명</b><span className="tiny muted">요청 중·퇴원 포함</span></div>
         </div>
 
-        <div className="between" style={{ flexWrap: 'wrap', gap: 10 }}>
-          <div className="seg" role="tablist" aria-label="반 필터">
-            <button className={classFilter === 'all' ? 'on' : ''} onClick={() => setClassFilter('all')}>전체 {rows.length}</button>
-            {classes.map((c) => (
-              <button key={c.id} className={classFilter === c.id ? 'on' : ''} onClick={() => setClassFilter(c.id)}>
-                {classLabel(c)} {rows.filter((r) => r.active.some((e) => e.class_id === c.id)).length}
-              </button>
-            ))}
-            <button className={classFilter === 'none' ? 'on' : ''} onClick={() => setClassFilter('none')}>미배정 {rows.filter((r) => r.active.length === 0).length}</button>
-          </div>
-          <label className="search">
-            {Icon.search()}
-            <span style={{ position: 'absolute', left: -9999 }}>학생 검색</span>
-            <input placeholder="이름·아이디로 검색" value={q} onChange={(e) => setQ(e.target.value)} />
-          </label>
-        </div>
+        {(() => {
+          // 같은 반 이름끼리 한 줄로 묶고, 요일은 알약 버튼으로
+          const groups: { name: string; list: typeof classes }[] = []
+          for (const c of classes) {
+            const g = groups.find((x) => x.name === c.name)
+            if (g) g.list.push(c)
+            else groups.push({ name: c.name, list: [c] })
+          }
+          const pill = (key: string, label: string, n: number, on: boolean, click: () => void) => (
+            <button key={key} type="button" className={`pill ${on ? 'on' : ''} ${n ? 'has' : 'zero'}`} aria-pressed={on} onClick={click}>
+              {label} <b>{n}</b>
+            </button>
+          )
+          const cnt = (cid: string) => rows.filter((r) => r.active.some((e) => e.class_id === cid)).length
+          return (
+            <div className="class-filter" role="group" aria-label="반 필터">
+              <div className="cf-row">
+                <span className="cf-name">전체 보기</span>
+                <div className="cf-pills">
+                  {pill('all', '전체', rows.length, classFilter === 'all', () => setClassFilter('all'))}
+                  {pill('none', '미배정', rows.filter((r) => r.active.length === 0).length, classFilter === 'none', () => setClassFilter('none'))}
+                </div>
+                <label className="search cf-search">
+                  {Icon.search()}
+                  <span style={{ position: 'absolute', left: -9999 }}>학생 검색</span>
+                  <input placeholder="이름·아이디로 검색" value={q} onChange={(e) => setQ(e.target.value)} />
+                </label>
+              </div>
+              {groups.map((g) => (
+                <div key={g.name} className="cf-row">
+                  <span className="cf-name">{g.name}</span>
+                  <div className="cf-pills">
+                    {g.list.map((c) => pill(c.id, c.schedule?.trim() || '요일 미정', cnt(c.id), classFilter === c.id, () => setClassFilter(c.id)))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )
+        })()}
 
         {sel.size > 0 && (
           <div className="select-bar">
