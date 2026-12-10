@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
+import { GripIcon, useDragReorder } from '../lib/dragReorder'
 import type { ClassRow, Enrollment, Lesson, LessonAssign, LessonExtension, Question, StudyProgressRow, VideoProgress, Word } from '../lib/types'
 import { TeacherHeader } from './TeacherHome'
 import { BankPicker, fromLocal, toLocal } from './TeacherTestEdit'
@@ -86,9 +87,14 @@ export default function TeacherLessons() {
     }
   }
 
-  const SideItem = ({ v, icon, label, sub }: { v: View; icon: string; label: string; sub?: string }) => (
-    <button className={`side-item ${same(view, v) ? 'on' : ''}`} onClick={() => go(v)}>
-      <span aria-hidden="true">{icon}</span>
+  // ≡ 손잡이로 순서 바꾸기 (목록·왼쪽 반 목록)
+  const saveOrder = (fn: () => Promise<unknown>) => fn().then(() => toast.show('순서를 저장했어요')).catch((e) => toast.show(errMsg(e)))
+  const rowDrag = useDragReorder('lesson', lessons, setLessons as (l: NonNullable<typeof lessons>) => void, (x) => x.id, (ids) => saveOrder(() => api.reorderLessons(ids)))
+  const sideDrag = useDragReorder('side', classes, setClasses, (c) => c.id, (ids) => saveOrder(() => api.reorderClasses(ids)))
+
+  const sideItem = ({ v, icon, label, sub, drag }: { v: View; icon: string; label: string; sub?: string; drag?: string }) => (
+    <button key={'id' in v ? v.id : v.kind} data-dnd={drag ? `side:${drag}` : undefined} className={`side-item ${same(view, v) ? 'on' : ''} ${drag && sideDrag.dragId === drag ? 'dragging' : ''}`} onClick={() => go(v)}>
+      {drag && classes.length > 1 ? <span {...sideDrag.handle(drag, label)}><GripIcon size={16} /></span> : <span aria-hidden="true">{icon}</span>}
       <span className="grow ellipsis">{label}{sub ? <span className="side-sub">{sub}</span> : null}</span>
       <span className="tiny muted">{count(v)}</span>
     </button>
@@ -109,11 +115,11 @@ export default function TeacherLessons() {
 
         <div className="tests-layout">
           <aside className="tests-side card">
-            <SideItem v={{ kind: 'all' }} icon="▤" label="만든 수업 전체" />
-            <SideItem v={{ kind: 'unassigned' }} icon="○" label="반 미적용" />
+            {sideItem({ v: { kind: 'all' }, icon: '▤', label: '만든 수업 전체' })}
+            {sideItem({ v: { kind: 'unassigned' }, icon: '○', label: '반 미적용' })}
             <div className="side-head"><b className="small">내 반 ({classes.length})</b></div>
             {classes.length === 0 && <div className="tiny muted" style={{ padding: '0 10px' }}>아직 반이 없어요.</div>}
-            {classes.map((c) => <SideItem key={c.id} v={{ kind: 'class', id: c.id }} icon="👥" label={c.name} sub={c.schedule} />)}
+            {classes.map((c) => sideItem({ v: { kind: 'class', id: c.id }, icon: '👥', label: c.name, sub: c.schedule, drag: c.id }))}
           </aside>
 
           <section className="stack" style={{ minWidth: 0 }}>
@@ -150,7 +156,8 @@ export default function TeacherLessons() {
                 const here = view.kind === 'class' ? (l.assigns ?? []).find((a) => a.class_id === view.id) : undefined
                 const n = (l.assigns ?? []).length
                 return (
-                  <div key={l.id} className={`test-row ${sel.has(l.id) ? 'on' : ''}`}>
+                  <div key={l.id} data-dnd={`lesson:${l.id}`} className={`test-row ${sel.has(l.id) ? 'on' : ''} ${rowDrag.dragId === l.id ? 'dragging' : ''}`}>
+                    <span {...rowDrag.handle(l.id, l.title)}><GripIcon /></span>
                     <span className={`chip ${n ? 'green' : ''}`} style={{ minWidth: 52, justifyContent: 'center' }}>{n ? '적용 중' : '보관'}</span>
                     <div className="grow" style={{ minWidth: 0, cursor: 'pointer' }} onClick={() => nav(`/t/lessons/${l.id}`)}>
                       <Link to={`/t/lessons/${l.id}`} className="bold test-title">{l.title}</Link>

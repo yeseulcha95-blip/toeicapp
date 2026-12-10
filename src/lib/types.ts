@@ -124,6 +124,7 @@ export type NewQuestion = Omit<Question, 'id' | 'owner_id' | 'created_at'>
 
 export interface Test {
   id: string
+  sort_order?: number | null
   teacher_id: string
   class_id: string | null
   title: string
@@ -275,6 +276,7 @@ export interface LessonAssign {
 
 export interface Lesson {
   id: string
+  sort_order?: number | null
   /** 예전 방식(수업 하나에 반 하나)의 반. 새로 만든 수업은 비어 있어요 */
   class_id: string | null
   teacher_id: string
@@ -472,6 +474,9 @@ export interface Api {
   createClass(name: string, schedule: string): Promise<ClassRow>
   /** 내 반 순서 저장 (드래그) */
   reorderClasses(ids: string[]): Promise<void>
+  /** 만든 테스트·수업 복습 순서 저장 (드래그) */
+  reorderTests(ids: string[]): Promise<void>
+  reorderLessons(ids: string[]): Promise<void>
   updateClass(id: string, name: string, schedule: string): Promise<void>
   deleteClass(id: string): Promise<void>
   resetInviteCode(id: string): Promise<string>

@@ -127,6 +127,14 @@ export function createSupabaseApi(url: string, key: string): Api {
       ) as ClassRow[]
     },
 
+    async reorderTests(ids) {
+      check(await sb.rpc('reorder_tests', { p_ids: ids }))
+    },
+
+    async reorderLessons(ids) {
+      check(await sb.rpc('reorder_lessons', { p_ids: ids }))
+    },
+
     async reorderClasses(ids) {
       check(await sb.rpc('reorder_classes', { p_ids: ids }))
     },
@@ -309,7 +317,7 @@ export function createSupabaseApi(url: string, key: string): Api {
     async listTests() {
       const id = await uid()
       const rows = check(
-        await sb.from('tests').select('*, test_classes(class_id), test_folder_items(folder_id), test_questions(count)').eq('teacher_id', id).order('created_at', { ascending: false }),
+        await sb.from('tests').select('*, test_classes(class_id), test_folder_items(folder_id), test_questions(count)').eq('teacher_id', id).order('sort_order', { ascending: true, nullsFirst: true }).order('created_at', { ascending: false }),
       ) as unknown as (Test & { test_classes: { class_id: string }[] | null; test_folder_items: { folder_id: string }[] | null; test_questions: { count: number }[] | null })[]
       return rows.map(({ test_classes, test_folder_items, test_questions, ...t }) => ({
         ...t,
@@ -518,7 +526,7 @@ export function createSupabaseApi(url: string, key: string): Api {
     // ---------- 5단계: 수업 복습 ----------
     async listLessons() {
       const id = await uid()
-      const rows = check(await sb.from('lessons').select('*, assigns:lesson_classes(*)').eq('teacher_id', id).order('created_at', { ascending: false })) as Lesson[]
+      const rows = check(await sb.from('lessons').select('*, assigns:lesson_classes(*)').eq('teacher_id', id).order('sort_order', { ascending: true, nullsFirst: true }).order('created_at', { ascending: false })) as Lesson[]
       return rows.map((l) => ({ ...l, assigns: l.assigns ?? [] }))
     },
 

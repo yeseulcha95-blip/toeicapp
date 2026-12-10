@@ -406,6 +406,22 @@ export function createDemoApi(): Api {
       return db.classes.filter((c) => c.teacher_id === me().id).sort((a, b) => key(a) - key(b) || a.created_at.localeCompare(b.created_at))
     },
 
+    async reorderTests(ids) {
+      ids.forEach((id, i) => {
+        const t = (db.tests ?? []).find((x) => x.id === id && x.teacher_id === me().id)
+        if (t) t.sort_order = i + 1
+      })
+      commit()
+    },
+
+    async reorderLessons(ids) {
+      ids.forEach((id, i) => {
+        const l = (db.lessons ?? []).find((x) => x.id === id && x.teacher_id === me().id)
+        if (l) l.sort_order = i + 1
+      })
+      commit()
+    },
+
     async reorderClasses(ids) {
       ids.forEach((id, i) => {
         const c = db.classes.find((x) => x.id === id && x.teacher_id === me().id)
@@ -662,6 +678,7 @@ export function createDemoApi(): Api {
           q_count: (db.testQuestions ?? []).filter((x) => x.test_id === t.id).length,
         }))
         .reverse()
+        .sort((a, b) => (a.sort_order ?? -1) - (b.sort_order ?? -1))
     },
 
     async addTestsToClasses(testIds, classIds) {
@@ -991,7 +1008,7 @@ export function createDemoApi(): Api {
       return (db.lessons ?? [])
         .filter((l) => l.teacher_id === id)
         .map((l) => ({ ...l, assigns: (db.lessonClasses ?? []).filter((a) => a.lesson_id === l.id).map((a) => ({ ...a })) }))
-        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .sort((a, b) => (a.sort_order ?? -1) - (b.sort_order ?? -1) || b.created_at.localeCompare(a.created_at))
     },
 
     async assignLessons(lessonIds, classIds, lessonDate, videoDue) {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
+import { GripIcon, useDragReorder } from '../lib/dragReorder'
 import type { ClassRow, Question, Test, TestFolder, Word } from '../lib/types'
 import { Icon, Modal, useToast } from '../components/ui'
 import { TeacherHeader } from './TeacherHome'
@@ -93,9 +94,14 @@ export default function TeacherTests() {
     }
   }
 
-  const SideItem = ({ v, icon, label, sub }: { v: View; icon: string; label: string; sub?: string }) => (
-    <button className={`side-item ${same(view, v) ? 'on' : ''}`} onClick={() => go(v)}>
-      <span aria-hidden="true">{icon}</span>
+  // ≡ 손잡이로 순서 바꾸기 (목록·왼쪽 반 목록)
+  const saveOrder = (fn: () => Promise<unknown>) => fn().then(() => toast.show('순서를 저장했어요')).catch((e) => toast.show(errMsg(e)))
+  const rowDrag = useDragReorder('test', tests, setTests as (l: NonNullable<typeof tests>) => void, (x) => x.id, (ids) => saveOrder(() => api.reorderTests(ids)))
+  const sideDrag = useDragReorder('side', classes, setClasses, (c) => c.id, (ids) => saveOrder(() => api.reorderClasses(ids)))
+
+  const sideItem = ({ v, icon, label, sub, drag }: { v: View; icon: string; label: string; sub?: string; drag?: string }) => (
+    <button key={'id' in v ? v.id : v.kind} data-dnd={drag ? `side:${drag}` : undefined} className={`side-item ${same(view, v) ? 'on' : ''} ${drag && sideDrag.dragId === drag ? 'dragging' : ''}`} onClick={() => go(v)}>
+      {drag && classes.length > 1 ? <span {...sideDrag.handle(drag, label)}><GripIcon size={16} /></span> : <span aria-hidden="true">{icon}</span>}
       <span className="grow ellipsis">{label}{sub ? <span className="side-sub">{sub}</span> : null}</span>
       <span className="tiny muted">{count(v)}</span>
     </button>
@@ -116,19 +122,19 @@ export default function TeacherTests() {
 
         <div className="tests-layout">
           <aside className="tests-side card">
-            <SideItem v={{ kind: 'all' }} icon="▤" label="만든 테스트 전체" />
-            <SideItem v={{ kind: 'unassigned' }} icon="○" label="반 미배정" />
+            {sideItem({ v: { kind: 'all' }, icon: '▤', label: '만든 테스트 전체' })}
+            {sideItem({ v: { kind: 'unassigned' }, icon: '○', label: '반 미배정' })}
             <div className="side-head">
               <b className="small">내 반 ({classes.length})</b>
             </div>
             {classes.length === 0 && <div className="tiny muted" style={{ padding: '0 10px' }}>아직 반이 없어요.</div>}
-            {classes.map((c) => <SideItem key={c.id} v={{ kind: 'class', id: c.id }} icon="👥" label={c.name} sub={c.schedule} />)}
+            {classes.map((c) => sideItem({ v: { kind: 'class', id: c.id }, icon: '👥', label: c.name, sub: c.schedule, drag: c.id }))}
             <div className="side-head">
               <b className="small">내 폴더 ({folders.length})</b>
               <button className="btn sm" onClick={() => setModal('newFolder')}>+ 폴더</button>
             </div>
             {folders.length === 0 && <div className="tiny muted" style={{ padding: '0 10px' }}>폴더로 테스트를 묶어 둘 수 있어요.</div>}
-            {folders.map((f) => <SideItem key={f.id} v={{ kind: 'folder', id: f.id }} icon="📁" label={f.name} />)}
+            {folders.map((f) => sideItem({ v: { kind: 'folder', id: f.id }, icon: '📁', label: f.name }))}
           </aside>
 
           <section className="stack" style={{ minWidth: 0 }}>
@@ -177,7 +183,8 @@ export default function TeacherTests() {
               {shown.map((t) => {
                 const st = testState(t)
                 return (
-                  <div key={t.id} className={`test-row ${sel.has(t.id) ? 'on' : ''}`}>
+                  <div key={t.id} data-dnd={`test:${t.id}`} className={`test-row ${sel.has(t.id) ? 'on' : ''} ${rowDrag.dragId === t.id ? 'dragging' : ''}`}>
+                    <span {...rowDrag.handle(t.id, t.title)}><GripIcon /></span>
                     <span className={`chip ${st.cls}`} style={{ minWidth: 52, justifyContent: 'center' }}>{st.label}</span>
                     <div className="grow" style={{ minWidth: 0 }}>
                       <Link to={`/t/tests/${t.id}`} className="bold test-title">{t.title}</Link>
