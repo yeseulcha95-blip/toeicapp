@@ -47,6 +47,7 @@ export default function TeacherReport() {
     const { from, to } = periodRange(period, today, first as string)
     const inR = (d: string) => d >= from && d <= to
     const att = rep.attendance.filter(inR)
+    const catt = (rep.classAttendance ?? []).filter(inR)
     const timer = rep.timer.filter((t) => inR(t.date))
     const sessions = rep.sessions.filter((s) => s.created_at && inR(kstDate(s.created_at)))
     const tests = sessions.filter((s) => s.mode === 'test')
@@ -63,6 +64,7 @@ export default function TeacherReport() {
       return {
         date: d,
         att: rep.attendance.includes(d),
+        catt: (rep.classAttendance ?? []).includes(d),
         minutes: Math.round(tm / 60),
         recall: ss.filter((s) => s.mode === 'recall').length,
         dayTests: ss.filter((s) => s.mode === 'test').map((s) => `${s.day ? `Day ${s.day}` : '오답'} ${s.score}/${s.total}`).join(', '),
@@ -71,7 +73,7 @@ export default function TeacherReport() {
       }
     })
     return {
-      from, to, days, rows, att, timer, tests, recalls, attempts, planner, studyDays,
+      from, to, days, rows, att, catt, timer, tests, recalls, attempts, planner, studyDays,
       totalSec: timer.reduce((s, t) => s + t.seconds, 0),
       dayAvg: tests.length ? Math.round(tests.reduce((s, t) => s + pct(t.score, t.total), 0) / tests.length) : null,
       tAvg: attempts.length ? Math.round(attempts.reduce((s, a) => s + pct(a.score, a.total), 0) / attempts.length) : null,
@@ -81,13 +83,13 @@ export default function TeacherReport() {
   function exportCsv() {
     if (!rep || !data) return
     const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
-    const head = ['날짜', '출석', '공부 시간(분)', '리콜학습(회)', 'Day 테스트', '선생님 테스트', '할 일 완료']
+    const head = ['날짜', '앱 출석', '수업 출석', '공부 시간(분)', '리콜학습(회)', 'Day 테스트', '선생님 테스트', '할 일 완료']
     const lines = [
       [`${rep.student.name} 학습 리포트`, `${data.from} ~ ${data.to}`].map(esc).join(','),
-      ['출석일', data.att.length, '총 공부 시간(분)', Math.round(data.totalSec / 60), '외운 단어(누적)', rep.progress.known].map(esc).join(','),
+      ['앱 출석일', data.att.length, '수업 출석일', data.catt.length, '총 공부 시간(분)', Math.round(data.totalSec / 60), '외운 단어(누적)', rep.progress.known].map(esc).join(','),
       '',
       head.map(esc).join(','),
-      ...data.rows.map((r) => [r.date, r.att ? 'O' : '', r.minutes || '', r.recall || '', r.dayTests, r.tTests, r.plan].map(esc).join(',')),
+      ...data.rows.map((r) => [r.date, r.att ? 'O' : '', r.catt ? 'O' : '', r.minutes || '', r.recall || '', r.dayTests, r.tTests, r.plan].map(esc).join(',')),
     ]
     // 엑셀에서 한글이 깨지지 않도록 BOM 추가
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })
@@ -133,7 +135,7 @@ export default function TeacherReport() {
         </div>
 
         <div className="report-stats">
-          <div className="stat"><span className="tiny muted">출석</span><b>{data.att.length}일</b><span className="tiny muted">기간 {data.days.length}일 중</span></div>
+          <div className="stat"><span className="tiny muted">앱 출석 · 수업 출석</span><b>{data.att.length}일 · <span style={{ color: 'var(--att-class)' }}>{data.catt.length}일</span></b><span className="tiny muted">기간 {data.days.length}일 중</span></div>
           <div className="stat"><span className="tiny muted">타이머 공부 시간</span><b>{hm(data.totalSec)}</b><span className="tiny muted">공부한 날 평균 {data.studyDays.length ? hm(data.totalSec / data.studyDays.length) : '0분'}</span></div>
           <div className="stat"><span className="tiny muted">외운 단어 (지금)</span><b>{rep.progress.known}개</b><span className="tiny muted">모름 {rep.progress.unknown} · 오답노트 {rep.progress.wrongNote}</span></div>
           <div className="stat"><span className="tiny muted">Day 테스트</span><b>{data.dayAvg === null ? '-' : `${data.dayAvg}%`}</b><span className="tiny muted">{data.tests.length}회 · 리콜 {data.recalls.length}회</span></div>
@@ -143,19 +145,20 @@ export default function TeacherReport() {
 
         {data.days.length <= 62 && (
           <section className="card stack">
-            <b>날짜별 출석 · 공부 시간</b>
+            <b>날짜별 앱·수업 출석 · 공부 시간</b>
             <div className="bars" role="img" aria-label="날짜별 공부 시간 막대 그래프">
               {data.rows.map((r) => (
-                <div key={r.date} className="bar-col" title={`${r.date} · ${r.att ? '출석' : '미출석'} · ${r.minutes}분`}>
+                <div key={r.date} className="bar-col" title={`${r.date} · ${r.att ? '앱 출석' : '앱 미출석'}${r.catt ? ' · 수업 출석' : ''} · ${r.minutes}분`}>
                   <div className="bar-v" style={{ height: `${Math.max(r.minutes ? 4 : 0, (r.minutes / maxMin) * 100)}%` }} />
-                  <span className={`att-dot ${r.att ? 'on' : ''}`} />
+                  <span className={`att-dot ${r.att ? 'on' : ''} ${r.catt ? 'cls' : ''}`} />
                   <span className="tiny muted d">{Number(r.date.slice(8))}</span>
                 </div>
               ))}
             </div>
             <div className="row tiny muted" style={{ gap: 12 }}>
               <span className="row" style={{ gap: 4 }}><span className="legend bar" /> 공부 시간</span>
-              <span className="row" style={{ gap: 4 }}><span className="legend att" /> 출석</span>
+              <span className="row" style={{ gap: 4 }}><span className="legend app" /> 앱 출석</span>
+              <span className="row" style={{ gap: 4 }}><span className="legend cls" /> 수업 출석</span>
             </div>
           </section>
         )}

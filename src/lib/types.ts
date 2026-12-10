@@ -212,9 +212,26 @@ export interface ClassSeat {
   me: boolean
 }
 
+/** 반별 수업 날짜 */
+export interface ClassDay {
+  class_id: string
+  date: string
+}
+
+/** 수업 출석 (수업에 와서 누른 버튼, 또는 선생님이 직접 찍음) */
+export interface ClassAttendance {
+  student_id: string
+  class_id: string
+  date: string
+  by_teacher: boolean
+}
+
 export interface StudentReport {
   student: Profile
+  /** 앱 출석 */
   attendance: string[]
+  /** 수업 출석 날짜 */
+  classAttendance?: string[]
   timer: TimerLog[]
   sessions: StudySession[]
   attempts: (Attempt & { test_title: string })[]
@@ -513,8 +530,19 @@ export interface Api {
   reviewTest(id: string): Promise<ReviewItem[]>
 
   // 4단계: 학생
+  /** 앱 출석 (앱에 들어오면 자동) */
   checkIn(): Promise<string>
   myAttendance(): Promise<string[]>
+  /** 수업 출석 버튼 */
+  classCheckIn(classId: string): Promise<string>
+  myClassAttendance(): Promise<ClassAttendance[]>
+  /** 내 반들의 수업 날짜 */
+  myClassDays(): Promise<ClassDay[]>
+  // 선생님: 수업 날짜·수업 출석
+  listClassDays(classId: string, from: string, to: string): Promise<string[]>
+  setClassDays(classId: string, add: string[], remove: string[]): Promise<void>
+  listClassAttendance(classId: string, from: string, to: string): Promise<ClassAttendance[]>
+  setClassAttendance(classId: string, studentId: string, date: string, on: boolean): Promise<void>
   myPlanner(from: string, to: string): Promise<PlannerItem[]>
   addPlanner(date: string, text: string): Promise<PlannerItem>
   updatePlanner(id: string, patch: Partial<Pick<PlannerItem, 'text' | 'done'>>): Promise<void>

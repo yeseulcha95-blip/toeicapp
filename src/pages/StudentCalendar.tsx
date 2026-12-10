@@ -2,13 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useSession } from '../lib/session'
-import type { Attempt, PlannerItem, StudySession, TimerLog } from '../lib/types'
+import type { Attempt, ClassAttendance, ClassDay, PlannerItem, StudySession, TimerLog } from '../lib/types'
 import { BackButton, Icon } from '../components/ui'
 import { addDays, errMsg, hm, kstDate, monthRange, streak } from '../lib/util'
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토']
 
-function shiftMonth(ym: string, n: number) {
+export function shiftMonth(ym: string, n: number) {
   const [y, m] = ym.split('-').map(Number)
   const d = new Date(Date.UTC(y, m - 1 + n, 1))
   return d.toISOString().slice(0, 7)
@@ -21,6 +21,8 @@ export default function StudentCalendar() {
   const [ym, setYm] = useState(today.slice(0, 7))
   const [sel, setSel] = useState(today)
   const [att, setAtt] = useState<string[]>([])
+  const [catt, setCatt] = useState<ClassAttendance[]>([])
+  const [cdays, setCdays] = useState<ClassDay[]>([])
   const [timer, setTimer] = useState<TimerLog[]>([])
   const [plan, setPlan] = useState<PlannerItem[]>([])
   const [sessions, setSessions] = useState<StudySession[]>([])
@@ -32,8 +34,13 @@ export default function StudentCalendar() {
 
   const load = useCallback(async () => {
     try {
-      const [a, t, p, s, at] = await Promise.all([api.myAttendance(), api.myTimerLogs(r.from, r.to), api.myPlanner(r.from, r.to), api.mySessions(), api.myAttempts()])
+      const [a, t, p, s, at, ca, cd] = await Promise.all([
+        api.myAttendance(), api.myTimerLogs(r.from, r.to), api.myPlanner(r.from, r.to), api.mySessions(), api.myAttempts(),
+        api.myClassAttendance().catch(() => []), api.myClassDays().catch(() => []),
+      ])
       setAtt(a)
+      setCatt(ca)
+      setCdays(cd)
       setTimer(t)
       setPlan(p)
       setSessions(s)
@@ -48,6 +55,8 @@ export default function StudentCalendar() {
   }, [load])
 
   const attSet = useMemo(() => new Set(att), [att])
+  const cattSet = useMemo(() => new Set(catt.map((x) => x.date)), [catt])
+  const daySet = useMemo(() => new Set(cdays.map((x) => x.date)), [cdays])
   const secByDay = useMemo(() => {
     const m = new Map<string, number>()
     for (const t of timer) m.set(t.date, (m.get(t.date) ?? 0) + t.seconds)
@@ -59,7 +68,10 @@ export default function StudentCalendar() {
     return m
   }, [plan])
 
-  const monthAtt = att.filter((d) => d >= r.from && d <= r.to).length
+  const inMonth = (d: string) => d >= r.from && d <= r.to
+  const monthAtt = att.filter(inMonth).length
+  const monthClassDays = [...daySet].filter(inMonth)
+  const monthClassAtt = [...cattSet].filter(inMonth).length
   const monthSec = timer.reduce((s, t) => s + t.seconds, 0)
   const planDone = plan.filter((p) => p.done).length
   const selPlan = planByDay.get(sel) ?? []
@@ -116,9 +128,10 @@ export default function StudentCalendar() {
 
       {err && <div className="error">{err}</div>}
 
-      <div className="mini-stats">
-        <div className="stat"><span className="tiny muted">이번 달 출석</span><b>{monthAtt}일</b></div>
-        <div className="stat"><span className="tiny muted">연속 출석</span><b>{streak(att, today)}일</b></div>
+      <div className="mini-stats four">
+        <div className="stat"><span className="tiny muted">연속 토익공부</span><b style={{ color: 'var(--att-app)' }}>{streak(att, today)}일</b></div>
+        <div className="stat"><span className="tiny muted">이번 달 앱 출석</span><b>{monthAtt}일</b></div>
+        <div className="stat"><span className="tiny muted">수업 출석</span><b style={{ color: 'var(--att-class)' }}>{monthClassAtt}{monthClassDays.length ? `/${monthClassDays.length}` : ''}일</b></div>
         <div className="stat"><span className="tiny muted">공부 시간</span><b>{hm(monthSec)}</b></div>
       </div>
 
@@ -138,9 +151,9 @@ export default function StudentCalendar() {
             return (
               <button
                 key={d}
-                className={`cal-day ${d === sel ? 'sel' : ''} ${d === today ? 'today' : ''} ${attSet.has(d) ? 'att' : ''}`}
+                className={`cal-day ${d === sel ? 'sel' : ''} ${d === today ? 'today' : ''} ${attSet.has(d) ? 'att' : ''} ${cattSet.has(d) ? 'catt' : ''} ${daySet.has(d) ? 'cday' : ''}`}
                 onClick={() => setSel(d)}
-                aria-label={`${Number(d.slice(8))}일${attSet.has(d) ? ', 출석' : ''}${sec ? `, 공부 ${hm(sec)}` : ''}`}
+                aria-label={`${Number(d.slice(8))}일${daySet.has(d) ? ', 수업 날' : ''}${attSet.has(d) ? ', 앱 출석' : ''}${cattSet.has(d) ? ', 수업 출석' : ''}${sec ? `, 공부 ${hm(sec)}` : ''}`}
               >
                 <span className="n">{Number(d.slice(8))}</span>
                 <span className="m">{sec ? `${Math.round(sec / 60)}분` : ''}</span>
@@ -150,7 +163,9 @@ export default function StudentCalendar() {
           })}
         </div>
         <div className="row tiny muted" style={{ gap: 12, marginTop: 10, flexWrap: 'wrap' }}>
-          <span className="row" style={{ gap: 4 }}><span className="legend att" /> 출석</span>
+          <span className="row" style={{ gap: 4 }}><span className="legend app" /> 앱 출석</span>
+          <span className="row" style={{ gap: 4 }}><span className="legend cls" /> 수업 출석</span>
+          <span className="row" style={{ gap: 4 }}><span className="legend day" /> 수업 있는 날</span>
           <span className="row" style={{ gap: 4 }}><span className="legend plan" /> 할 일 있음</span>
           <span className="row" style={{ gap: 4 }}><span className="legend plan done" /> 할 일 완료</span>
           <span>숫자 = 타이머 공부 시간</span>
@@ -160,7 +175,11 @@ export default function StudentCalendar() {
       <div className="card stack">
         <div className="between">
           <b>{selLabel}</b>
-          {attSet.has(sel) ? <span className="chip green">출석</span> : <span className="chip">미출석</span>}
+          <span className="row" style={{ gap: 4 }}>
+            {daySet.has(sel) && <span className="chip orange">수업 날</span>}
+            {attSet.has(sel) ? <span className="chip app-chip">앱 출석</span> : <span className="chip">앱 미출석</span>}
+            {cattSet.has(sel) && <span className="chip red-solid">수업 출석</span>}
+          </span>
         </div>
         <div className="small muted" style={{ lineHeight: 1.6 }}>
           공부 시간 {hm(secByDay.get(sel) ?? 0)}

@@ -1,6 +1,6 @@
 // 체험 모드: Supabase 연결 전에도 앱을 눌러 볼 수 있도록 브라우저 안(localStorage)에 가짜 데이터를 둡니다.
 // 실제 서버와 같은 규칙(초대 코드, 승인, 퇴원 시 학습 기록 삭제 등)을 흉내 냅니다.
-import type { Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, Enrollment, Lesson, LessonAssign, LessonExtension, LessonSummary, StudyProgressRow, VideoProgress, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
+import type { Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, Enrollment, Lesson, ClassAttendance, ClassDay, LessonAssign, LessonExtension, LessonSummary, StudyProgressRow, VideoProgress, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
 import demoQuestions from '../data/demo-questions.json'
 import demoWords from '../data/demo-words.json'
 import { demoLc } from '../data/demo-lc'
@@ -19,6 +19,8 @@ interface DB {
   testQuestions?: { test_id: string; question_id: string; position: number }[]
   attempts?: Attempt[]
   attendance?: { student_id: string; date: string }[]
+  classDays?: ClassDay[]
+  classAtt?: ClassAttendance[]
   planner?: PlannerItem[]
   timer?: TimerLog[]
   presence?: { student_id: string; started_at: string; last_seen: number }[]
@@ -250,6 +252,28 @@ function demoStage4(): Pick<DB, 'attendance' | 'planner' | 'timer'> {
   return { attendance, planner, timer }
 }
 
+// 12단계 체험용: 반별 수업 날짜(지난달~다음달)와 지난 수업 출석
+function demoClassDays(db: DB): Pick<DB, 'classDays' | 'classAtt'> {
+  const today = kstDate()
+  const dow = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay()
+  const plan: [string, number[]][] = [['demo-class', [1, 3, 5]], ['demo-class-2', [0, 6]]]
+  const classDays: ClassDay[] = []
+  const classAtt: ClassAttendance[] = []
+  const start = `${addDays(today, -40).slice(0, 7)}-01`
+  for (let d = start; d <= addDays(today, 45); d = addDays(d, 1)) {
+    for (const [cid, dows] of plan) {
+      if (!dows.includes(dow(d))) continue
+      classDays.push({ class_id: cid, date: d })
+      if (d >= today) continue
+      db.enrollments.filter((e) => e.class_id === cid && e.status === 'active').forEach((e, i) => {
+        // 학생마다 조금씩 빠진 날이 있게
+        if ((Number(d.slice(8)) + i * 3) % 7 !== 0) classAtt.push({ student_id: e.student_id, class_id: cid, date: d, by_teacher: (Number(d.slice(8)) + i) % 11 === 0 })
+      })
+    }
+  }
+  return { classDays, classAtt }
+}
+
 function load(): DB {
   try {
     const raw = localStorage.getItem(KEY)
@@ -288,6 +312,7 @@ export function createDemoApi(): Api {
   db.testClasses ??= (db.tests ?? []).filter((t) => t.class_id).map((t) => ({ test_id: t.id, class_id: t.class_id! }))
   // 예전 체험 기록: 공개한 수업 → 그 반에 적용
   db.lessonClasses ??= (db.lessons ?? []).filter((l) => l.class_id && l.status === 'published').map((l) => ({ lesson_id: l.id, class_id: l.class_id!, lesson_date: l.lesson_date, video_due: l.video_due, added_at: l.created_at }))
+  if (!db.classDays) Object.assign(db, demoClassDays(db))
   const commit = () => save(db)
   const strip = (u: DB['users'][number]): Profile => {
     const { password: _pw, ...p } = u
@@ -819,6 +844,56 @@ export function createDemoApi(): Api {
       return (db.attendance ?? []).filter((a) => a.student_id === id).map((a) => a.date).sort()
     },
 
+    async classCheckIn(cid) {
+      await wait()
+      const id = me().id
+      if (!db.enrollments.some((e) => e.student_id === id && e.class_id === cid && e.status === 'active')) throw new Error('이 반 재원생만 수업 출석을 할 수 있어요')
+      const date = kstDate()
+      const days = (db.classDays ?? []).filter((d) => d.class_id === cid)
+      if (days.length && !days.some((d) => d.date === date)) throw new Error('오늘은 이 반 수업 날이 아니에요')
+      db.classAtt ??= []
+      if (!db.classAtt.some((a) => a.student_id === id && a.class_id === cid && a.date === date)) db.classAtt.push({ student_id: id, class_id: cid, date, by_teacher: false })
+      db.attendance ??= []
+      if (!db.attendance.some((a) => a.student_id === id && a.date === date)) db.attendance.push({ student_id: id, date })
+      commit()
+      return date
+    },
+
+    async myClassAttendance() {
+      const id = me().id
+      return (db.classAtt ?? []).filter((a) => a.student_id === id).map((a) => ({ ...a }))
+    },
+
+    async myClassDays() {
+      const id = me().id
+      const cls = new Set(db.enrollments.filter((e) => e.student_id === id && e.status === 'active').map((e) => e.class_id))
+      return (db.classDays ?? []).filter((d) => cls.has(d.class_id)).map((d) => ({ ...d }))
+    },
+
+    async listClassDays(cid, from, to) {
+      myClass(cid)
+      return (db.classDays ?? []).filter((d) => d.class_id === cid && d.date >= from && d.date <= to).map((d) => d.date).sort()
+    },
+
+    async setClassDays(cid, add, remove) {
+      myClass(cid)
+      db.classDays = (db.classDays ?? []).filter((d) => !(d.class_id === cid && (remove.includes(d.date) || add.includes(d.date))))
+      for (const date of add) db.classDays.push({ class_id: cid, date })
+      commit()
+    },
+
+    async listClassAttendance(cid, from, to) {
+      myClass(cid)
+      return (db.classAtt ?? []).filter((a) => a.class_id === cid && a.date >= from && a.date <= to).map((a) => ({ ...a }))
+    },
+
+    async setClassAttendance(cid, sid, date, on) {
+      myClass(cid)
+      db.classAtt = (db.classAtt ?? []).filter((a) => !(a.class_id === cid && a.student_id === sid && a.date === date))
+      if (on) db.classAtt.push({ student_id: sid, class_id: cid, date, by_teacher: true })
+      commit()
+    },
+
     async myPlanner(from, to) {
       const id = me().id
       return (db.planner ?? []).filter((x) => x.student_id === id && x.date >= from && x.date <= to).map((x) => ({ ...x }))
@@ -1102,6 +1177,7 @@ export function createDemoApi(): Api {
       return {
         student: strip(u),
         attendance: (db.attendance ?? []).filter((a) => a.student_id === sid).map((a) => a.date).sort(),
+        classAttendance: [...new Set((db.classAtt ?? []).filter((a) => a.student_id === sid).map((a) => a.date))].sort(),
         timer: (db.timer ?? []).filter((x) => x.student_id === sid),
         sessions: (db.sessions ?? []).filter((x) => x.student_id === sid),
         attempts: (db.attempts ?? []).filter((x) => x.student_id === sid).map((a) => ({ ...a, test_title: (db.tests ?? []).find((t) => t.id === a.test_id)?.title ?? '(삭제된 테스트)' })),

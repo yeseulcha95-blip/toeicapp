@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useSession } from '../lib/session'
-import type { Announcement, Attempt, Enrollment, MyHomework, LessonSummary, Progress, TermArchive, TermReset, Test, Word } from '../lib/types'
+import type { Announcement, Attempt, ClassAttendance, ClassDay, Enrollment, MyHomework, LessonSummary, Progress, TermArchive, TermReset, Test, Word } from '../lib/types'
 import { dueInfo, lessonDone } from '../lib/lesson'
 import { studentTestState } from './StudentTest'
 import { Bar, Icon } from '../components/ui'
@@ -47,7 +47,9 @@ export default function StudentHome() {
   const [attempts, setAttempts] = useState<Attempt[]>([])
   const [att, setAtt] = useState<string[] | null>(null)
   const [todaySec, setTodaySec] = useState(0)
-  const [checking, setChecking] = useState(false)
+  const [checking, setChecking] = useState<string | null>(null)
+  const [cdays, setCdays] = useState<ClassDay[]>([])
+  const [catt, setCatt] = useState<ClassAttendance[]>([])
   const [lessons, setLessons] = useState<LessonSummary[]>([])
   const [term, setTerm] = useState<{ reset: TermReset; archive: TermArchive | null } | null>(null)
   const [hw, setHw] = useState<MyHomework[]>([])
@@ -69,9 +71,15 @@ export default function StudentHome() {
           if (!alive) return
           setTests(t)
           setAttempts(a)
-          const [at, logs] = await Promise.all([api.myAttendance(), api.myTimerLogs(todayKst, todayKst)])
+          // 앱 출석: 앱에 들어오면 버튼 없이 자동으로
+          if (e.some((x) => x.status === 'active')) await api.checkIn().catch(() => null)
+          const [at, logs, cd, ca] = await Promise.all([
+            api.myAttendance(), api.myTimerLogs(todayKst, todayKst), api.myClassDays().catch(() => []), api.myClassAttendance().catch(() => []),
+          ])
           if (!alive) return
           setAtt(at)
+          setCdays(cd)
+          setCatt(ca)
           setTodaySec(logs.reduce((s2, l) => s2 + l.seconds, 0))
           const ls = await api.myLessons().catch(() => [])
           if (alive) setLessons(ls)
@@ -128,17 +136,26 @@ export default function StudentHome() {
   const hwTodo = hw.filter((h) => !h.submission || h.submission.status === 'redo')
   const newNotices = notices.filter((a) => !a.read)
 
-  async function checkIn() {
-    if (isTeacher) return setErr('미리보기에서는 출석이 기록되지 않아요. 학생 계정에서는 이 버튼으로 출석해요.')
-    setChecking(true)
+  // 수업 출석: 오늘 수업이 있는 반 (수업 날짜를 아직 안 정한 반은 언제든)
+  const classToday = active.map((e) => {
+    const days = cdays.filter((d) => d.class_id === e.class_id)
+    const isDay = days.some((d) => d.date === todayKst)
+    return { e, open: isDay || days.length === 0, isDay, done: catt.some((a) => a.class_id === e.class_id && a.date === todayKst) }
+  })
+  const classOpen = classToday.filter((c) => c.open)
+
+  async function classCheckIn(cid: string) {
+    if (isTeacher) return setErr('미리보기에서는 출석이 기록되지 않아요. 학생은 수업에 와서 이 버튼을 눌러요.')
+    setChecking(cid)
     setErr('')
     try {
-      const d = await api.checkIn()
+      const d = await api.classCheckIn(cid)
+      setCatt((a) => [...a, { student_id: user!.id, class_id: cid, date: d, by_teacher: false }])
       setAtt((a) => (a && !a.includes(d) ? [...a, d] : a ?? [d]))
     } catch (e) {
       setErr(errMsg(e))
     } finally {
-      setChecking(false)
+      setChecking(null)
     }
   }
 
@@ -210,15 +227,24 @@ export default function StudentHome() {
             <>
               <div className="card attend-card">
                 <div className="grow">
-                  <div className="tiny muted">{attended ? '오늘 출석 완료' : '오늘 아직 출석 전이에요'}</div>
-                  <div className="big">{streak(att, todayKst)}일 연속 출석</div>
+                  <div className="tiny muted">{isTeacher ? '학생은 앱에 들어오면 자동으로 앱 출석돼요' : attended ? '오늘 앱 출석 완료 · 들어오면 자동으로 출석돼요' : '앱 출석'}</div>
+                  <div className="big"><span className="streak-num">{streak(att, todayKst)}일</span> 연속 토익공부 중</div>
                 </div>
-                {attended ? (
-                  <span className="chip green" style={{ fontSize: 14, padding: '6px 12px' }}>출석 완료</span>
-                ) : (
-                  <button className="btn primary" onClick={checkIn} disabled={checking}>출석하기</button>
-                )}
+                <span className="streak-fire" aria-hidden="true">🔥</span>
               </div>
+              {(isTeacher ? [{ e: { id: 'p', class_id: 'p', class: { name: '' } } as unknown as Enrollment, open: true, isDay: true, done: false }] : classOpen).map(({ e, isDay, done }) => (
+                <div key={e.id} className="card tight between class-att">
+                  <div>
+                    <div className="tiny muted">{isDay ? '오늘은 수업 날이에요' : '수업에 오면 눌러 주세요'}</div>
+                    <div className="bold">수업 출석{active.length > 1 && e.class?.name ? ` · ${e.class.name}` : ''}</div>
+                  </div>
+                  {done ? (
+                    <span className="chip red-solid">수업 출석 완료</span>
+                  ) : (
+                    <button className="btn red" onClick={() => classCheckIn(e.class_id)} disabled={checking === e.class_id}>수업 출석</button>
+                  )}
+                </div>
+              ))}
               {newNotices.length > 0 && (
                 <Link to="/s/notices" className="card tight notice-banner">
                   <span className="notice-ico" aria-hidden="true">{Icon.megaphone(18)}</span>

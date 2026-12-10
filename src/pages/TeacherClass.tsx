@@ -4,9 +4,10 @@ import { api } from '../lib/api'
 import type { ClassRow, Enrollment, Preadd, StudentStats, TermReset } from '../lib/types'
 import { Icon, Modal, useToast } from '../components/ui'
 import { ClassForm, TeacherHeader } from './TeacherHome'
+import ClassDaysPanel from './ClassDaysPanel'
 import { copyText, digits, errMsg, formatPhone, inviteLink, kstDate, shortDate } from '../lib/util'
 
-type Tab = 'active' | 'pending' | 'waiting' | 'withdrawn'
+type Tab = 'active' | 'pending' | 'waiting' | 'withdrawn' | 'days'
 
 export default function TeacherClass() {
   const { id = '' } = useParams()
@@ -150,8 +151,11 @@ export default function TeacherClass() {
                 {label} {n}
               </button>
             ))}
+            <button role="tab" aria-selected={tab === 'days'} className={tab === 'days' ? 'on' : ''} onClick={() => { setTab('days'); setSelected(new Set()) }}>
+              수업 날짜·출석
+            </button>
           </div>
-          <label className="search">
+          <label className="search" style={tab === 'days' ? { visibility: 'hidden' } : undefined}>
             {Icon.search()}
             <span style={{ position: 'absolute', left: -9999 }}>학생 검색</span>
             <input placeholder="이름으로 검색" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -294,6 +298,8 @@ export default function TeacherClass() {
             <p className="tiny muted">직접 추가했지만 아직 앱에 가입하지 않은 학생이에요. 이 휴대폰 번호로 가입하면 자동으로 재원생이 돼요.</p>
           </>
         )}
+
+        {tab === 'days' && <ClassDaysPanel cls={cls} active={active} toast={toast.show} />}
 
         {tab === 'withdrawn' && (
           <div className="table-wrap">

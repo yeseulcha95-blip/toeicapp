@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, ClassSeat, Lesson, LessonAssign, LessonExtension, LessonSummary, StudyAnswer, StudyItem, StudyProgressRow, VideoProgress, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
+import type { Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassAttendance, ClassDay, ClassRow, ClassSeat, Lesson, LessonAssign, LessonExtension, LessonSummary, StudyAnswer, StudyItem, StudyProgressRow, VideoProgress, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
 import { kstDate, usernameToEmail } from './util'
 
 function friendly(message: string): string {
@@ -439,6 +439,41 @@ export function createSupabaseApi(url: string, key: string): Api {
       return rows.map((r) => r.date)
     },
 
+    async classCheckIn(cid) {
+      return check(await sb.rpc('class_check_in', { p_class: cid })) as string
+    },
+
+    async myClassAttendance() {
+      const id = await uid()
+      return check(await sb.from('class_attendance').select('student_id, class_id, date, by_teacher').eq('student_id', id).order('date')) as ClassAttendance[]
+    },
+
+    async myClassDays() {
+      const id = await uid()
+      const en = check(await sb.from('enrollments').select('class_id').eq('student_id', id).eq('status', 'active')) as { class_id: string }[]
+      if (!en.length) return []
+      return check(await sb.from('class_days').select('class_id, date').in('class_id', en.map((e) => e.class_id)).order('date')) as ClassDay[]
+    },
+
+    async listClassDays(cid, from, to) {
+      const rows = check(await sb.from('class_days').select('date').eq('class_id', cid).gte('date', from).lte('date', to).order('date')) as { date: string }[]
+      return rows.map((r) => r.date)
+    },
+
+    async setClassDays(cid, add, remove) {
+      if (add.length) check(await sb.from('class_days').upsert(add.map((date) => ({ class_id: cid, date })), { onConflict: 'class_id,date', ignoreDuplicates: true }))
+      if (remove.length) check(await sb.from('class_days').delete().eq('class_id', cid).in('date', remove))
+    },
+
+    async listClassAttendance(cid, from, to) {
+      return check(await sb.from('class_attendance').select('student_id, class_id, date, by_teacher').eq('class_id', cid).gte('date', from).lte('date', to)) as ClassAttendance[]
+    },
+
+    async setClassAttendance(cid, sid, date, on) {
+      if (on) check(await sb.from('class_attendance').upsert({ class_id: cid, student_id: sid, date, by_teacher: true }, { onConflict: 'student_id,class_id,date', ignoreDuplicates: true }))
+      else check(await sb.from('class_attendance').delete().eq('class_id', cid).eq('student_id', sid).eq('date', date))
+    },
+
     async myPlanner(from, to) {
       const id = await uid()
       return check(await sb.from('planner_items').select('*').eq('student_id', id).gte('date', from).lte('date', to).order('created_at')) as PlannerItem[]
@@ -588,6 +623,7 @@ export function createSupabaseApi(url: string, key: string): Api {
     async studentReport(sid) {
       const student = check(await sb.from('profiles').select('*').eq('id', sid).single()) as Profile
       const att = check(await sb.from('attendance').select('date').eq('student_id', sid).order('date')) as { date: string }[]
+      const catt = ((await sb.from('class_attendance').select('date').eq('student_id', sid).order('date')).data ?? []) as { date: string }[]
       const timer = await fetchAll<TimerLog>((f, t) => sb.from('timer_logs').select('*').eq('student_id', sid).order('started_at').range(f, t))
       const sessions = await fetchAll<StudySession>((f, t) => sb.from('study_sessions').select('*').eq('student_id', sid).order('created_at').range(f, t))
       const attempts = check(await sb.from('test_attempts').select('*, test:tests(title)').eq('student_id', sid).order('submitted_at')) as (Attempt & { test: { title: string } | null })[]
@@ -611,6 +647,7 @@ export function createSupabaseApi(url: string, key: string): Api {
       return {
         student,
         attendance: att.map((r) => r.date),
+        classAttendance: [...new Set(catt.map((r) => r.date))],
         timer,
         sessions,
         attempts: attempts.map(({ test, ...a }) => ({ ...a, test_title: test?.title ?? '(삭제된 테스트)' })),
