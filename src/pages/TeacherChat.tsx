@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useSession } from '../lib/session'
-import type { ChatThread } from '../lib/types'
+import type { Announcement, ChatThread } from '../lib/types'
+import { TeacherNoticePanel } from './TeacherNotices'
 import { TeacherHeader } from './TeacherHome'
 import { ChatRoomView, previewText } from '../components/Chat'
 import { Icon } from '../components/ui'
@@ -26,9 +27,12 @@ export default function TeacherChat() {
   const [err, setErr] = useState('')
   const [q, setQ] = useState('')
   const [cls, setCls] = useState('')
+  const [lastNotice, setLastNotice] = useState<Announcement | null>(null)
+  const isNotices = id === 'notices'
 
   const load = useCallback(() => {
     api.chatThreads().then(setThreads).catch((e) => setErr(errMsg(e)))
+    api.listAnnouncements().then((l) => setLastNotice(l[0] ?? null)).catch(() => {})
   }, [])
   useEffect(() => {
     load()
@@ -47,7 +51,7 @@ export default function TeacherChat() {
         <aside className="t-chat-list">
           <div className="stack" style={{ gap: 8, padding: '14px 14px 10px' }}>
             <div className="between">
-              <h1 style={{ fontSize: 20, fontWeight: 800 }}>채팅</h1>
+              <h1 style={{ fontSize: 20, fontWeight: 800 }}>채팅 · 공지</h1>
               {totalUnread > 0 && <span className="chip orange">안 읽음 {totalUnread}</span>}
             </div>
             <div className="search" style={{ minWidth: 0 }}>
@@ -65,6 +69,16 @@ export default function TeacherChat() {
           {!threads && !err && <div className="muted small center" style={{ padding: 20 }}>불러오는 중…</div>}
           {threads && shown.length === 0 && <div className="muted small center" style={{ padding: 20 }}>{threads.length ? '찾는 학생이 없어요' : '재원생이 생기면 여기서 대화할 수 있어요'}</div>}
           <div className="thread-list">
+            <Link to="/t/chat/notices" className={`thread-item notice-thread ${isNotices ? 'on' : ''}`}>
+              <span className="avatar lg notice-avatar" aria-hidden="true">{Icon.megaphone(20)}</span>
+              <span className="grow" style={{ minWidth: 0 }}>
+                <span className="between" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                  <span className="bold">반 공지</span>
+                  {lastNotice && <span className="tiny muted" style={{ flex: 'none' }}>{listTime(lastNotice.created_at)}</span>}
+                </span>
+                <span className="tiny muted ellipsis" style={{ display: 'block' }}>{lastNotice ? `${lastNotice.class_name} · ${lastNotice.body.replace(/\s+/g, ' ')}` : '반 전체에 단체 메시지 보내기'}</span>
+              </span>
+            </Link>
             {shown.map((t) => (
               <Link key={t.partner.id} to={`/t/chat/${t.partner.id}`} className={`thread-item ${t.partner.id === id ? 'on' : ''}`}>
                 <span className="avatar lg" aria-hidden="true">{t.partner.name.slice(0, 1)}</span>
@@ -83,7 +97,19 @@ export default function TeacherChat() {
           </div>
         </aside>
         <section className="t-chat-room">
-          {cur ? (
+          {isNotices ? (
+            <>
+              <div className="chat-head">
+                <button className="icon-btn only-narrow" aria-label="목록으로" onClick={() => nav('/t/chat')}>{Icon.back()}</button>
+                <span className="avatar notice-avatar" aria-hidden="true">{Icon.megaphone(16)}</span>
+                <div className="grow">
+                  <div className="bold">반 공지</div>
+                  <div className="tiny muted">반별 단체 메시지 · 읽음 확인</div>
+                </div>
+              </div>
+              <div className="chat-body-scroll"><TeacherNoticePanel onChange={load} /></div>
+            </>
+          ) : cur ? (
             <>
               <div className="chat-head">
                 <button className="icon-btn only-narrow" aria-label="목록으로" onClick={() => nav('/t/chat')}>{Icon.back()}</button>
@@ -99,8 +125,8 @@ export default function TeacherChat() {
           ) : (
             <div className="chat-empty" style={{ margin: 'auto' }}>
               {Icon.chat(32)}
-              <b>{id && threads ? '대화할 수 없는 학생이에요' : '왼쪽에서 학생을 고르세요'}</b>
-              <span className="small muted">학생마다 1:1로 대화해요. 사진, 이모티콘, 답장, 리액션을 쓸 수 있어요.<br />반 전체에 알릴 내용은 <Link to="/t/notices">공지</Link>로 보내세요.</span>
+              <b>{id && threads ? '대화할 수 없는 학생이에요' : '왼쪽에서 학생이나 반 공지를 고르세요'}</b>
+              <span className="small muted">학생마다 1:1로 대화해요. 사진, 이모티콘, 답장, 리액션을 쓸 수 있어요.<br />반 전체에 알릴 내용은 맨 위 <Link to="/t/chat/notices">반 공지</Link>로 보내세요.</span>
             </div>
           )}
         </section>

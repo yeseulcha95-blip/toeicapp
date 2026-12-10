@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import type { Announcement, ClassRow, Enrollment } from '../lib/types'
-import { TeacherHeader } from './TeacherHome'
 import { NoticeCard } from './StudentNotices'
 import { Icon, Modal, useToast } from '../components/ui'
 import { PhotoViewer } from '../components/PhotoViewer'
 import { uploadPhotoFile } from '../lib/photo'
 import { errMsg, classLabel } from '../lib/util'
 
-/** 선생님: 반별 공지 (단체 메시지) */
-export default function TeacherNotices() {
+/** 선생님: 반별 공지 (단체 메시지). 채팅 화면 오른쪽 칸 ‘반 공지’에 들어가요. */
+export function TeacherNoticePanel({ onChange }: { onChange?: () => void }) {
   const toast = useToast()
   const [classes, setClasses] = useState<ClassRow[]>([])
   const [enrolls, setEnrolls] = useState<Enrollment[]>([])
@@ -67,6 +66,7 @@ export default function TeacherNotices() {
     try {
       const n = await api.createAnnouncement([...pick], body.trim(), photo?.path ?? null, pinned)
       toast.show(n > 1 ? `${n}개 반에 공지를 보냈어요` : '공지를 보냈어요')
+      onChange?.()
       setBody('')
       setPhoto(null)
       setPinned(false)
@@ -82,15 +82,11 @@ export default function TeacherNotices() {
 
   return (
     <>
-      <TeacherHeader />
-      <main className="wide">
-        <div>
-          <h1 style={{ fontSize: 26, fontWeight: 800 }}>반 공지</h1>
-          <div className="small muted">반을 골라 단체 메시지를 보내요. 학생 홈에 ‘새 공지’로 뜨고, 누가 읽었는지 볼 수 있어요.</div>
-        </div>
+      <div className="notice-panel">
+        <div className="small muted">반을 골라 단체 메시지를 보내요. 학생 채팅 탭의 ‘반 공지’와 홈에 ‘새 공지’로 뜨고, 누가 읽었는지 볼 수 있어요.</div>
         {err && <div className="error">{err}</div>}
-        <div className="two-col" style={{ gridTemplateColumns: 'minmax(300px, 420px) minmax(300px, 1fr)' }}>
-          <div className="card stack" style={{ position: 'sticky', top: 12 }}>
+        <div className="notice-cols">
+          <div className="card stack">
             <b>새 공지 쓰기</b>
             <div className="field">
               <label>보낼 반</label>
@@ -156,7 +152,7 @@ export default function TeacherNotices() {
             ))}
           </div>
         </div>
-      </main>
+      </div>
       {readers && (() => {
         const names = enrolls.filter((e) => e.class_id === readers.class_id && e.status === 'active').map((e) => e.student?.name ?? '')
         const read = new Set(readers.readers ?? [])

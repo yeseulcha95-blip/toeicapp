@@ -35,8 +35,7 @@ export function TeacherHeader() {
           <NavLink to="/t/tests">테스트</NavLink>
           <NavLink to="/t/bank">문제 은행</NavLink>
           <NavLink to="/t/homework">숙제</NavLink>
-          <NavLink to="/t/chat">채팅{unread > 0 && <span className="badge" style={{ marginLeft: 4 }}>{unread > 99 ? '99+' : unread}</span>}</NavLink>
-          <NavLink to="/t/notices">공지</NavLink>
+          <NavLink to="/t/chat">채팅·공지{unread > 0 && <span className="badge" style={{ marginLeft: 4 }}>{unread > 99 ? '99+' : unread}</span>}</NavLink>
         </nav>
         <div className="grow" />
         <Link to="/s" className="btn sm">{Icon.book(16)} 학생 화면으로 보기</Link>
