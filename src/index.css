@@ -297,3 +297,8 @@ table.list.compact td, table.list.compact th { padding: 8px 10px; }
 table.list tr.selected td { background: var(--indigo-soft); }
 a.chip { text-decoration: none; }
 .select-bar .btn.primary { background: #fff; border-color: #fff; color: var(--navy, #283593); }
+
+/* 단어장: 누르면 뜻 보기 */
+.word-reveal { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; min-height: 44px; justify-content: center; background: none; border: none; padding: 0; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.word-reveal .m { max-width: 100%; }
+.word-item .hidden-meaning { color: #b4b9c6; font-size: 12px; }
