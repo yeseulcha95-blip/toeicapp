@@ -87,6 +87,8 @@ export default function DayPage() {
     const next = new Map(prog)
     next.set(w.id, { word_id: w.id, status: cur?.status ?? null, starred, in_wrong_note: cur?.in_wrong_note ?? false })
     setProg(next)
+    // 선생님 '학생 화면으로 보기'에서는 화면에서만 바뀌고 저장하지 않아요 (학생 기록이 아니라서)
+    if (user?.role !== 'student') return
     try {
       await api.saveProgress(w.id, { starred })
     } catch (e) {
@@ -95,6 +97,10 @@ export default function DayPage() {
     }
   }
   async function removeFromNote(w: Word) {
+    if (user?.role !== 'student') {
+      setWords((list) => (list ?? []).filter((x) => x.id !== w.id))
+      return
+    }
     try {
       await api.saveProgress(w.id, { in_wrong_note: false })
       setWords((list) => (list ?? []).filter((x) => x.id !== w.id))

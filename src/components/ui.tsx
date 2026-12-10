@@ -128,7 +128,7 @@ export function PreviewBar() {
   if (user?.role !== 'teacher' || !loc.pathname.startsWith('/s')) return null
   return (
     <div className="preview-bar no-print">
-      <span>학생 화면 미리보기 중 · 출석·할 일·타이머는 기록되지 않아요</span>
+      <span>학생 화면 미리보기 중 · 별표·학습 기록·출석·타이머는 저장되지 않아요</span>
       <Link to="/t" className="btn sm">선생님 화면으로 돌아가기</Link>
     </div>
   )
