@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, ClassSeat, Lesson, LessonExtension, LessonSummary, StudyAnswer, StudyItem, StudyProgressRow, VideoProgress, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
+import type { Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, ClassSeat, Lesson, LessonAssign, LessonExtension, LessonSummary, StudyAnswer, StudyItem, StudyProgressRow, VideoProgress, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
 import { kstDate, usernameToEmail } from './util'
 
 function friendly(message: string): string {
@@ -123,8 +123,12 @@ export function createSupabaseApi(url: string, key: string): Api {
     async listClasses() {
       const id = await uid()
       return check(
-        await sb.from('classes').select('*').eq('teacher_id', id).order('created_at', { ascending: true }),
+        await sb.from('classes').select('*').eq('teacher_id', id).order('sort_order', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true }),
       ) as ClassRow[]
+    },
+
+    async reorderClasses(ids) {
+      check(await sb.rpc('reorder_classes', { p_ids: ids }))
     },
 
     async createClass(name, schedule) {
@@ -479,11 +483,25 @@ export function createSupabaseApi(url: string, key: string): Api {
     // ---------- 5단계: 수업 복습 ----------
     async listLessons() {
       const id = await uid()
-      return check(await sb.from('lessons').select('*').eq('teacher_id', id).order('lesson_date', { ascending: false }).order('created_at', { ascending: false })) as Lesson[]
+      const rows = check(await sb.from('lessons').select('*, assigns:lesson_classes(*)').eq('teacher_id', id).order('created_at', { ascending: false })) as Lesson[]
+      return rows.map((l) => ({ ...l, assigns: l.assigns ?? [] }))
+    },
+
+    async assignLessons(lessonIds, classIds, lessonDate, videoDue) {
+      if (!lessonIds.length || !classIds.length) return
+      check(await sb.from('lesson_classes').upsert(lessonIds.flatMap((l) => classIds.map((c) => ({ lesson_id: l, class_id: c, lesson_date: lessonDate, video_due: videoDue })))))
+    },
+
+    async updateLessonAssign(lid, cid, patch) {
+      check(await sb.from('lesson_classes').update(patch).eq('lesson_id', lid).eq('class_id', cid))
+    },
+
+    async unassignLessons(lessonIds, cid) {
+      check(await sb.from('lesson_classes').delete().in('lesson_id', lessonIds).eq('class_id', cid))
     },
 
     async getLesson(lid) {
-      const lesson = check(await sb.from('lessons').select('*').eq('id', lid).single()) as Lesson
+      const lesson = check(await sb.from('lessons').select('*, assigns:lesson_classes(*)').eq('id', lid).single()) as Lesson
       const rows = check(await sb.from('lesson_questions').select('position, question:questions(*)').eq('lesson_id', lid).order('position')) as unknown as { question: Question }[]
       const extensions = check(await sb.from('lesson_extensions').select('*').eq('lesson_id', lid)) as LessonExtension[]
       const video = check(await sb.from('video_progress').select('*').eq('lesson_id', lid)) as VideoProgress[]
@@ -497,7 +515,9 @@ export function createSupabaseApi(url: string, key: string): Api {
     },
 
     async updateLesson(lid, patch) {
-      check(await sb.from('lessons').update(patch).eq('id', lid))
+      const { assigns: _a, ...rest } = patch as Partial<Lesson>
+      void _a
+      check(await sb.from('lessons').update(rest).eq('id', lid))
     },
 
     async setLessonQuestions(lid, qids) {
@@ -517,7 +537,17 @@ export function createSupabaseApi(url: string, key: string): Api {
 
     async myLessons() {
       const id = await uid()
-      const lessons = check(await sb.from('lessons').select('*').eq('status', 'published').order('lesson_date', { ascending: false })) as Lesson[]
+      // 내 반에 적용된 수업만, 반마다 정한 날짜·마감으로 (여러 반이면 가장 최근 적용)
+      const enr = check(await sb.from('enrollments').select('class_id').eq('student_id', id).eq('status', 'active')) as { class_id: string }[]
+      if (enr.length === 0) return []
+      const asg = check(await sb.from('lesson_classes').select('*').in('class_id', enr.map((e) => e.class_id))) as LessonAssign[]
+      if (asg.length === 0) return []
+      const latest = new Map<string, LessonAssign>()
+      for (const a of asg) if (!latest.has(a.lesson_id) || a.added_at > latest.get(a.lesson_id)!.added_at) latest.set(a.lesson_id, a)
+      const base = check(await sb.from('lessons').select('*').in('id', [...latest.keys()])) as Lesson[]
+      const lessons = base
+        .map((l) => ({ ...l, class_id: latest.get(l.id)!.class_id, lesson_date: latest.get(l.id)!.lesson_date, video_due: latest.get(l.id)!.video_due }))
+        .sort((a, b) => b.lesson_date.localeCompare(a.lesson_date))
       if (lessons.length === 0) return []
       const ids = lessons.map((l) => l.id)
       const [lq, vp, sp, ext] = await Promise.all([

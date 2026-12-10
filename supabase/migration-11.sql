@@ -1,5 +1,5 @@
 -- =====================================================================
--- 차력토익: 테스트를 여러 반에 배정 + 테스트 폴더
+-- 차력토익: 테스트를 여러 반에 배정 + 테스트 폴더 + 수업 복습 보관함
 -- migration-10.sql 다음에 실행하세요. 여러 번 실행해도 안전합니다.
 --
 -- 예전에는 테스트 하나에 반 하나(tests.class_id)였는데, 이제 test_classes 로 여러 반에 줄 수 있어요.
@@ -128,6 +128,74 @@ end $$;
 
 grant execute on function public.test_for_me(uuid), public.start_test(uuid), public.submit_test(uuid, jsonb, int), public.review_test(uuid) to authenticated;
 
+-- =====================================================================
+-- 수업 복습 보관함: 반 없이 만들어 두고, 원할 때 반에 적용
+-- 반마다 수업 날짜와 영상 마감을 따로 정해요 (매달 같은 내용을 다시 쓸 수 있게).
+-- =====================================================================
+alter table public.lessons alter column class_id drop not null;
+
+create table if not exists public.lesson_classes (
+  lesson_id uuid not null references public.lessons (id) on delete cascade,
+  class_id uuid not null references public.classes (id) on delete cascade,
+  lesson_date date not null default (now() at time zone 'Asia/Seoul')::date,
+  video_due timestamptz,
+  added_at timestamptz not null default now(),
+  primary key (lesson_id, class_id)
+);
+create index if not exists lesson_classes_class on public.lesson_classes (class_id);
+
+-- 예전에 공개했던 수업은 그 반에 적용된 것으로 옮겨요
+insert into public.lesson_classes (lesson_id, class_id, lesson_date, video_due)
+select id, class_id, lesson_date, video_due from public.lessons where class_id is not null and status = 'published'
+on conflict do nothing;
+
+create or replace function public.owns_lesson(lid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from lessons l where l.id = lid and l.teacher_id = auth.uid())
+$$;
+
+create or replace function public.can_see_lesson(lid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from lesson_classes lc join enrollments e on e.class_id = lc.class_id
+     where lc.lesson_id = lid and e.student_id = auth.uid() and e.status = 'active')
+$$;
+
+drop policy if exists lessons_select on public.lessons;
+create policy lessons_select on public.lessons for select using (teacher_id = auth.uid() or can_see_lesson(id));
+drop policy if exists lessons_insert on public.lessons;
+create policy lessons_insert on public.lessons for insert with check (teacher_id = auth.uid() and is_teacher());
+drop policy if exists lessons_update on public.lessons;
+create policy lessons_update on public.lessons for update using (teacher_id = auth.uid()) with check (teacher_id = auth.uid());
+drop policy if exists lessons_delete on public.lessons;
+create policy lessons_delete on public.lessons for delete using (teacher_id = auth.uid());
+
+alter table public.lesson_classes enable row level security;
+drop policy if exists lc_select on public.lesson_classes;
+create policy lc_select on public.lesson_classes for select using (owns_lesson(lesson_id) or active_in_class(class_id));
+drop policy if exists lc_insert on public.lesson_classes;
+create policy lc_insert on public.lesson_classes for insert with check (owns_lesson(lesson_id) and owns_class(class_id));
+drop policy if exists lc_update on public.lesson_classes;
+create policy lc_update on public.lesson_classes for update using (owns_lesson(lesson_id)) with check (owns_lesson(lesson_id) and owns_class(class_id));
+drop policy if exists lc_delete on public.lesson_classes;
+create policy lc_delete on public.lesson_classes for delete using (owns_lesson(lesson_id));
+grant select, insert, update, delete on public.lesson_classes to authenticated;
+
 notify pgrst, 'reload schema';
 
 select 'migration-11 완료' as result;
+
+-- =====================================================================
+-- 내 반 순서 (드래그로 바꾼 순서 저장)
+-- =====================================================================
+alter table public.classes add column if not exists sort_order int;
+
+create or replace function public.reorder_classes(p_ids uuid[]) returns void
+language sql security definer set search_path = public as $$
+  update classes c set sort_order = x.ord
+    from unnest(p_ids) with ordinality as x(id, ord)
+   where c.id = x.id and c.teacher_id = auth.uid();
+$$;
+grant execute on function public.reorder_classes(uuid[]) to authenticated;
+
+notify pgrst, 'reload schema';

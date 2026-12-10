@@ -1,6 +1,6 @@
 // 체험 모드: Supabase 연결 전에도 앱을 눌러 볼 수 있도록 브라우저 안(localStorage)에 가짜 데이터를 둡니다.
 // 실제 서버와 같은 규칙(초대 코드, 승인, 퇴원 시 학습 기록 삭제 등)을 흉내 냅니다.
-import type { Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, Enrollment, Lesson, LessonExtension, LessonSummary, StudyProgressRow, VideoProgress, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
+import type { Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, Enrollment, Lesson, LessonAssign, LessonExtension, LessonSummary, StudyProgressRow, VideoProgress, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
 import demoQuestions from '../data/demo-questions.json'
 import demoWords from '../data/demo-words.json'
 import { demoLc } from '../data/demo-lc'
@@ -36,6 +36,7 @@ interface DB {
   announcements?: Omit<Announcement, 'photo_url' | 'class_name' | 'read' | 'read_count' | 'total' | 'readers'>[]
   annReads?: { announcement_id: string; student_id: string }[]
   testClasses?: { test_id: string; class_id: string }[]
+  lessonClasses?: LessonAssign[]
   testFolders?: (TestFolder & { teacher_id: string })[]
   testFolderItems?: { folder_id: string; test_id: string }[]
   session: string | null
@@ -285,6 +286,8 @@ export function createDemoApi(): Api {
   const db = load()
   // 예전 체험 기록: 테스트 하나에 반 하나 → 여러 반 배정으로 옮김
   db.testClasses ??= (db.tests ?? []).filter((t) => t.class_id).map((t) => ({ test_id: t.id, class_id: t.class_id! }))
+  // 예전 체험 기록: 공개한 수업 → 그 반에 적용
+  db.lessonClasses ??= (db.lessons ?? []).filter((l) => l.class_id && l.status === 'published').map((l) => ({ lesson_id: l.id, class_id: l.class_id!, lesson_date: l.lesson_date, video_due: l.video_due, added_at: l.created_at }))
   const commit = () => save(db)
   const strip = (u: DB['users'][number]): Profile => {
     const { password: _pw, ...p } = u
@@ -374,7 +377,16 @@ export function createDemoApi(): Api {
     },
 
     async listClasses() {
-      return db.classes.filter((c) => c.teacher_id === me().id)
+      const key = (c: ClassRow) => c.sort_order ?? 1e9
+      return db.classes.filter((c) => c.teacher_id === me().id).sort((a, b) => key(a) - key(b) || a.created_at.localeCompare(b.created_at))
+    },
+
+    async reorderClasses(ids) {
+      ids.forEach((id, i) => {
+        const c = db.classes.find((x) => x.id === id && x.teacher_id === me().id)
+        if (c) c.sort_order = i + 1
+      })
+      commit()
     },
 
     async createClass(name, schedule) {
@@ -897,17 +909,44 @@ export function createDemoApi(): Api {
 
     // ---------- 5단계: 수업 복습 ----------
     async listLessons() {
-      const mine = new Set(db.classes.filter((c) => c.teacher_id === me().id).map((c) => c.id))
-      return (db.lessons ?? []).filter((l) => mine.has(l.class_id)).sort((a, b) => b.lesson_date.localeCompare(a.lesson_date) || b.created_at.localeCompare(a.created_at))
+      const id = me().id
+      return (db.lessons ?? [])
+        .filter((l) => l.teacher_id === id)
+        .map((l) => ({ ...l, assigns: (db.lessonClasses ?? []).filter((a) => a.lesson_id === l.id).map((a) => ({ ...a })) }))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    },
+
+    async assignLessons(lessonIds, classIds, lessonDate, videoDue) {
+      await wait()
+      for (const c of classIds) myClass(c)
+      db.lessonClasses ??= []
+      for (const lid of lessonIds) {
+        if (!(db.lessons ?? []).some((l) => l.id === lid && l.teacher_id === me().id)) continue
+        for (const c of classIds) {
+          db.lessonClasses = db.lessonClasses.filter((a) => !(a.lesson_id === lid && a.class_id === c))
+          db.lessonClasses.push({ lesson_id: lid, class_id: c, lesson_date: lessonDate, video_due: videoDue, added_at: now() })
+        }
+      }
+      commit()
+    },
+
+    async updateLessonAssign(lid, cid, patch) {
+      const a = (db.lessonClasses ?? []).find((x) => x.lesson_id === lid && x.class_id === cid)
+      if (a) Object.assign(a, patch)
+      commit()
+    },
+
+    async unassignLessons(lessonIds, cid) {
+      db.lessonClasses = (db.lessonClasses ?? []).filter((a) => !(lessonIds.includes(a.lesson_id) && a.class_id === cid))
+      commit()
     },
 
     async getLesson(lid) {
-      const lesson = (db.lessons ?? []).find((l) => l.id === lid)
+      const lesson = (db.lessons ?? []).find((l) => l.id === lid && l.teacher_id === me().id)
       if (!lesson) throw new Error('수업을 찾을 수 없어요')
-      myClass(lesson.class_id)
       const qids = (db.lessonQuestions ?? []).filter((x) => x.lesson_id === lid).sort((a, b) => a.position - b.position).map((x) => x.question_id)
       return {
-        lesson: { ...lesson },
+        lesson: { ...lesson, assigns: (db.lessonClasses ?? []).filter((a) => a.lesson_id === lid).map((a) => ({ ...a })) },
         questions: qids.map((id) => (db.questions ?? []).find((q) => q.id === id)).filter((q): q is Question => !!q),
         extensions: (db.extensions ?? []).filter((x) => x.lesson_id === lid),
         video: (db.video ?? []).filter((x) => x.lesson_id === lid),
@@ -916,19 +955,18 @@ export function createDemoApi(): Api {
     },
 
     async createLesson(l) {
-      myClass(l.class_id)
-      const lesson: Lesson = { id: uuid(), teacher_id: me().id, body: '', video_url: '', video_due: null, status: 'draft', created_at: now(), ...l }
+      const lesson: Lesson = { id: uuid(), teacher_id: me().id, class_id: null, lesson_date: kstDate(), body: '', video_url: '', video_due: null, status: 'draft', created_at: now(), ...l }
       ;(db.lessons ??= []).push(lesson)
       commit()
       return { ...lesson }
     },
 
     async updateLesson(lid, patch) {
-      const l = (db.lessons ?? []).find((x) => x.id === lid)
+      const l = (db.lessons ?? []).find((x) => x.id === lid && x.teacher_id === me().id)
       if (!l) throw new Error('수업을 찾을 수 없어요')
-      myClass(l.class_id)
-      if (patch.class_id) myClass(patch.class_id)
-      Object.assign(l, patch)
+      const { assigns: _a, ...rest } = patch as Partial<Lesson>
+      void _a
+      Object.assign(l, rest)
       commit()
     },
 
@@ -940,6 +978,7 @@ export function createDemoApi(): Api {
 
     async deleteLesson(lid) {
       db.lessons = (db.lessons ?? []).filter((x) => x.id !== lid)
+      db.lessonClasses = (db.lessonClasses ?? []).filter((x) => x.lesson_id !== lid)
       db.lessonQuestions = (db.lessonQuestions ?? []).filter((x) => x.lesson_id !== lid)
       db.extensions = (db.extensions ?? []).filter((x) => x.lesson_id !== lid)
       db.video = (db.video ?? []).filter((x) => x.lesson_id !== lid)
@@ -956,8 +995,11 @@ export function createDemoApi(): Api {
     async myLessons() {
       const id = me().id
       const cls = new Set(db.enrollments.filter((e) => e.student_id === id && e.status === 'active').map((e) => e.class_id))
+      const latest = new Map<string, LessonAssign>()
+      for (const a of db.lessonClasses ?? []) if (cls.has(a.class_id) && (!latest.has(a.lesson_id) || a.added_at > latest.get(a.lesson_id)!.added_at)) latest.set(a.lesson_id, a)
       return (db.lessons ?? [])
-        .filter((l) => l.status === 'published' && cls.has(l.class_id))
+        .filter((l) => latest.has(l.id))
+        .map((l) => ({ ...l, class_id: latest.get(l.id)!.class_id, lesson_date: latest.get(l.id)!.lesson_date, video_due: latest.get(l.id)!.video_due }))
         .sort((a, b) => b.lesson_date.localeCompare(a.lesson_date))
         .map((l): LessonSummary => ({
           ...l,

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent as RPointerEvent } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useSession } from '../lib/session'
@@ -94,6 +94,59 @@ export default function TeacherHome() {
       .catch((e) => setErr(errMsg(e)))
   }, [])
 
+  // 드래그로 반 순서 바꾸기: 손잡이(⠿)를 누른 채 끌면 마우스·터치 모두 돼요
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [saved, setSaved] = useState('')
+  const before = useRef<string>('')
+  function dragStart(e: RPointerEvent, id: string) {
+    e.preventDefault()
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    before.current = (classes ?? []).map((c) => c.id).join()
+    setDragId(id)
+  }
+  function dragMove(e: RPointerEvent) {
+    if (!dragId || !classes) return
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-cid]') as HTMLElement | null
+    const over = el?.dataset.cid
+    if (!over || over === dragId) return
+    const list = [...classes]
+    const from = list.findIndex((c) => c.id === dragId)
+    const to = list.findIndex((c) => c.id === over)
+    list.splice(to, 0, list.splice(from, 1)[0])
+    setClasses(list)
+  }
+  const live = useRef<ClassRow[] | null>(null)
+  live.current = classes
+  const dragEndRef = useRef<() => void>(() => {})
+  dragEndRef.current = async () => {
+    const list = live.current
+    if (!dragId || !list) return
+    setDragId(null)
+    const ids = list.map((c) => c.id)
+    if (ids.join() === before.current) return
+    try {
+      await api.reorderClasses(ids)
+      setSaved('순서를 저장했어요')
+      setTimeout(() => setSaved(''), 1800)
+    } catch (e) {
+      setErr(errMsg(e))
+    }
+  }
+  const dragEnd = () => dragEndRef.current()
+  // 손가락을 손잡이 밖에서 떼도 끝나도록
+  useEffect(() => {
+    if (!dragId) return
+    const end = () => dragEndRef.current()
+    window.addEventListener('pointerup', end)
+    window.addEventListener('touchend', end)
+    window.addEventListener('touchcancel', end)
+    return () => {
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('touchend', end)
+      window.removeEventListener('touchcancel', end)
+    }
+  }, [dragId])
+
   const count = (cid: string, status: Enrollment['status']) => enrolls.filter((e) => e.class_id === cid && e.status === status).length
 
   return (
@@ -102,7 +155,7 @@ export default function TeacherHome() {
       <main className="wide">
         <div className="between">
           <div>
-            <div className="small muted">반을 눌러 학생을 관리하세요</div>
+            <div className="small muted">반을 눌러 학생을 관리하세요{classes && classes.length > 1 ? ' · 카드 오른쪽 점 손잡이를 끌면 순서가 바뀌어요' : ''}</div>
             <h1 style={{ fontSize: 26, fontWeight: 800, marginTop: 4 }}>내 반</h1>
           </div>
           <button className="btn primary" onClick={() => setCreating(true)}>{Icon.plus()} 반 만들기</button>
@@ -115,14 +168,34 @@ export default function TeacherHome() {
             <div><button className="btn primary" onClick={() => setCreating(true)}>첫 반 만들기</button></div>
           </div>
         )}
+        {saved && <div className="toast" role="status">{saved}</div>}
         <div className="class-grid">
           {classes?.map((c) => {
             const pending = count(c.id, 'pending')
             return (
-              <Link key={c.id} to={`/t/class/${c.id}`} className="class-card">
+              <Link key={c.id} to={`/t/class/${c.id}`} data-cid={c.id} className={`class-card ${dragId === c.id ? 'dragging' : ''}`} draggable={false}>
                 <div className="between">
                   <span className="name">{c.name}</span>
-                  {pending > 0 && <span className="chip orange">가입 요청 {pending}</span>}
+                  <span className="row" style={{ gap: 6 }}>
+                    {pending > 0 && <span className="chip orange">가입 요청 {pending}</span>}
+                    {classes.length > 1 && (
+                      <span
+                        className="drag-handle"
+                        role="button"
+                        aria-label={`${c.name} 순서 옮기기`}
+                        title="끌어서 순서 바꾸기"
+                        onClick={(e) => e.preventDefault()}
+                        onPointerDown={(e) => dragStart(e, c.id)}
+                        onPointerMove={dragMove}
+                        onPointerUp={dragEnd}
+                        onPointerCancel={dragEnd}
+                      >
+                        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="currentColor">
+                          {[4, 9, 14].map((y) => [6, 12].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.6" />))}
+                        </svg>
+                      </span>
+                    )}
+                  </span>
                 </div>
                 <div className="small muted">{c.schedule || '수업 시간 미정'}</div>
                 <div className="stat-row">

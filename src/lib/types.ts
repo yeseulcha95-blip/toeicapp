@@ -18,6 +18,7 @@ export interface ClassRow {
   schedule: string
   invite_code: string
   created_at: string
+  sort_order?: number | null
 }
 
 export type EnrollStatus = 'pending' | 'active' | 'rejected' | 'withdrawn'
@@ -246,9 +247,19 @@ export interface TermArchive {
 }
 
 // 5단계: 수업 복습
+/** 수업 복습을 반에 적용한 기록 (반마다 날짜·마감이 달라요) */
+export interface LessonAssign {
+  lesson_id: string
+  class_id: string
+  lesson_date: string
+  video_due: string | null
+  added_at: string
+}
+
 export interface Lesson {
   id: string
-  class_id: string
+  /** 예전 방식(수업 하나에 반 하나)의 반. 새로 만든 수업은 비어 있어요 */
+  class_id: string | null
   teacher_id: string
   lesson_date: string
   title: string
@@ -257,6 +268,8 @@ export interface Lesson {
   video_due: string | null
   status: 'draft' | 'published'
   created_at: string
+  /** 선생님 화면: 적용된 반들 */
+  assigns?: LessonAssign[]
 }
 
 export interface VideoProgress {
@@ -440,6 +453,8 @@ export interface Api {
   // 선생님
   listClasses(): Promise<ClassRow[]>
   createClass(name: string, schedule: string): Promise<ClassRow>
+  /** 내 반 순서 저장 (드래그) */
+  reorderClasses(ids: string[]): Promise<void>
   updateClass(id: string, name: string, schedule: string): Promise<void>
   deleteClass(id: string): Promise<void>
   resetInviteCode(id: string): Promise<string>
@@ -516,7 +531,11 @@ export interface Api {
   // 5단계: 수업 복습 (선생님)
   listLessons(): Promise<Lesson[]>
   getLesson(id: string): Promise<{ lesson: Lesson; questions: Question[]; extensions: LessonExtension[]; video: VideoProgress[]; study: StudyProgressRow[] }>
-  createLesson(l: Pick<Lesson, 'class_id' | 'title' | 'lesson_date'>): Promise<Lesson>
+  createLesson(l: Pick<Lesson, 'title'>): Promise<Lesson>
+  /** 수업 복습을 반에 적용 (학생 화면에 보여요) */
+  assignLessons(lessonIds: string[], classIds: string[], lessonDate: string, videoDue: string | null): Promise<void>
+  updateLessonAssign(lessonId: string, classId: string, patch: Partial<Pick<LessonAssign, 'lesson_date' | 'video_due'>>): Promise<void>
+  unassignLessons(lessonIds: string[], classId: string): Promise<void>
   updateLesson(id: string, patch: Partial<Omit<Lesson, 'id' | 'teacher_id' | 'created_at'>>): Promise<void>
   setLessonQuestions(id: string, questionIds: string[]): Promise<void>
   deleteLesson(id: string): Promise<void>
