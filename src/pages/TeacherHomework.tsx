@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
-import type { AnswerFile, HomeworkAnswer, ClassRow, Homework, HomeworkSubmission, HomeworkSummary, HwStatus, Profile } from '../lib/types'
+import type { Lesson, AnswerFile, HomeworkAnswer, ClassRow, Homework, HomeworkSubmission, HomeworkSummary, HwStatus, Profile } from '../lib/types'
 import { TeacherHeader } from './TeacherHome'
 import { fromLocal, toLocal } from './TeacherTestEdit'
 import { Bar, Icon, Modal, useToast } from '../components/ui'
@@ -58,7 +58,7 @@ export default function TeacherHomework() {
                   const waiting = h.submitted - h.checked - h.redo
                   return (
                     <tr key={h.id} style={{ cursor: 'pointer' }} onClick={() => nav(`/t/homework/${h.id}`)}>
-                      <td className="bold"><Link to={`/t/homework/${h.id}`}>{h.title}</Link>{h.has_answer && <span className="chip indigo" style={{ marginLeft: 6, fontSize: 11, padding: '1px 7px' }}>답지</span>}</td>
+                      <td className="bold"><Link to={`/t/homework/${h.id}`}>{h.title}</Link>{h.has_answer && <span className="chip indigo" style={{ marginLeft: 6, fontSize: 11, padding: '1px 7px' }}>답지</span>}{h.lesson_id && <span className="chip orange" style={{ marginLeft: 6, fontSize: 11, padding: '1px 7px' }}>복습숙제</span>}</td>
                       <td className="muted">{classLabel(classes.find((c) => c.id === h.class_id), h.class_name)}</td>
                       <td className={due.late ? 'muted' : ''}>{due.text}</td>
                       <td>
@@ -92,6 +92,11 @@ function HomeworkForm({ classes, initial, openAnswer, onClose, onDone }: { class
   const [files, setFiles] = useState<AnswerFile[]>([])
   const [answerText, setAnswerText] = useState('')
   const [answerOpen, setAnswerOpen] = useState(!!initial?.has_answer || !!openAnswer)
+  const [lessons, setLessons] = useState<Lesson[]>([])
+  const [lessonId, setLessonId] = useState<string>(initial?.lesson_id ?? '')
+  useEffect(() => {
+    api.listLessons().then((l) => setLessons(l.filter((x) => x.kind !== 'study'))).catch(() => {})
+  }, [])
 
   // 고칠 때는 올려 둔 답지 불러오기
   useEffect(() => {
@@ -110,13 +115,13 @@ function HomeworkForm({ classes, initial, openAnswer, onClose, onDone }: { class
     setErr('')
     try {
       if (initial) {
-        await api.updateHomework(initial.id, { title: title.trim().slice(0, 80), body: body.trim(), due_at: fromLocal(due) })
+        await api.updateHomework(initial.id, { title: title.trim().slice(0, 80), body: body.trim(), due_at: fromLocal(due), lesson_id: lessonId || null })
         if (initial.has_answer || (answerOpen && (files.length || answerText.trim()))) await api.saveHomeworkAnswer(initial.id, answerOpen ? files : [], answerOpen ? answerText : '')
         onDone([initial.id])
       } else {
         const ids: string[] = []
         for (const c of cls) {
-          const id = (await api.createHomework({ class_id: c, title: title.trim().slice(0, 80), body: body.trim(), due_at: fromLocal(due) })).id
+          const id = (await api.createHomework({ class_id: c, title: title.trim().slice(0, 80), body: body.trim(), due_at: fromLocal(due), lesson_id: lessonId || null })).id
           if (answerOpen && (files.length || answerText.trim())) await api.saveHomeworkAnswer(id, files, answerText)
           ids.push(id)
         }
@@ -145,6 +150,14 @@ function HomeworkForm({ classes, initial, openAnswer, onClose, onDone }: { class
       )}
       <div className="field"><label htmlFor="ht">제목</label><input id="ht" className="input" maxLength={80} value={title} placeholder="예: Day 3 단어 3번씩 쓰기" onChange={(e) => setTitle(e.target.value)} /></div>
       <div className="field"><label htmlFor="hb">설명 (선택)</label><textarea id="hb" className="input" style={{ height: 96, padding: 12, resize: 'vertical' }} maxLength={2000} value={body} placeholder="무엇을 해서 어떤 사진을 올리면 되는지 적어 주세요." onChange={(e) => setBody(e.target.value)} /></div>
+      <div className="field">
+        <label htmlFor="hl">수업 복습숙제로 연결 (선택)</label>
+        <select id="hl" className="input" value={lessonId} onChange={(e) => setLessonId(e.target.value)}>
+          <option value="">연결 안 함 (모두에게 바로 열림)</option>
+          {lessons.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
+        </select>
+        <span className="hint">연결하면 그 수업에 출석한 학생은 바로 열리고, 결석한 학생은 수업 영상을 끝까지 봐야 열려요.</span>
+      </div>
       <div className="field">
         <label htmlFor="hd">마감 (선택)</label>
         <input id="hd" type="datetime-local" className="input" value={due} onChange={(e) => setDue(e.target.value)} />

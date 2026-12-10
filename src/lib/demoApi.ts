@@ -1,11 +1,12 @@
 // 체험 모드: Supabase 연결 전에도 앱을 눌러 볼 수 있도록 브라우저 안(localStorage)에 가짜 데이터를 둡니다.
 // 실제 서버와 같은 규칙(초대 코드, 승인, 퇴원 시 학습 기록 삭제 등)을 흉내 냅니다.
-import type { HomeworkAnswer, Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, Enrollment, Lesson, ClassAttendance, ClassDay, LessonAssign, LessonExtension, LessonSummary, StudyProgressRow, VideoProgress, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
+import type { WordScheduleRow, TeacherNotification, HomeworkAnswer, Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, Enrollment, Lesson, ClassAttendance, ClassDay, LessonAssign, LessonExtension, LessonSummary, StudyProgressRow, VideoProgress, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
 import demoQuestions from '../data/demo-questions.json'
 import demoWords from '../data/demo-words.json'
 import { demoLc } from '../data/demo-lc'
 import { addDays, digits, kstDate, maskName } from './util'
 import { isLc, studentChoices, ttsText } from './lc'
+import { passed, points, WT_MAX_ATTEMPTS } from './wordTest'
 
 interface DB {
   users: (Profile & { password: string })[]
@@ -42,10 +43,12 @@ interface DB {
   lessonClasses?: LessonAssign[]
   testFolders?: (TestFolder & { teacher_id: string })[]
   testFolderItems?: { folder_id: string; test_id: string }[]
+  wordSchedule?: WordScheduleRow[]
+  notifications?: (TeacherNotification & { teacher_id: string })[]
   session: string | null
 }
 
-const KEY = 'chalyeok-demo-v9'
+const KEY = 'chalyeok-demo-v10'
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 const uuid = () => crypto.randomUUID()
@@ -289,6 +292,48 @@ function demoStage15(db: DB) {
   })
 }
 
+// 16단계 체험용: 단어 스케줄표(오늘 = Day 1), 수업과 연결된 복습숙제, Day 1 단어 보너스, 스터디 세션, 선생님 알림
+function demoStage16(db: DB) {
+  const today = kstDate()
+  const ws: WordScheduleRow[] = []
+  for (const cid of ['demo-class', 'demo-class-2']) {
+    let day = 1
+    for (let d = today; day <= 20; d = addDays(d, 1)) {
+      const dow = new Date(`${d}T12:00:00Z`).getUTCDay()
+      if (dow === 0 || dow === 6) continue
+      ws.push({ class_id: cid, date: d, day: day++ })
+    }
+  }
+  db.wordSchedule = ws
+  const hw1 = (db.homeworks ?? []).find((h) => h.id === 'demo-hw-1')
+  if (hw1) hw1.lesson_id = 'demo-lesson-2'
+  const qs = (demoQuestions as Question[]).map((q) => q.id)
+  const bonus: Test = {
+    id: 'demo-bonus-1', teacher_id: 'demo-teacher', class_id: 'demo-class', title: 'Day 1 단어 보너스 · Part 5 어휘·문법', per_question_sec: 30, shuffle: false,
+    start_at: null, end_at: null, max_attempts: 3, reveal: 'after_submit', status: 'published', created_at: daysAgo(0.5), bonus_day: 1,
+    paper_note: 'Part 7 (나눠 준 종이 지문) 해설\n\n147. (B) 두 번째 문단 첫 문장에서 행사 날짜가 바뀌었다고 했어요.\n148. (D) "reimbursed"는 비용을 돌려받는다는 뜻이라 refunded와 같아요.\n149. (A) 이메일을 쓴 목적은 마지막 문단에 나와요.',
+    paper_photos: [notePhoto(['Part 7 해설 147-149', '147 (B) 날짜 변경 → 2문단', '148 (D) reimbursed = refunded', '149 (A) 목적 → 마지막 문단'], '#f3f7ff')],
+  }
+  db.tests = [...(db.tests ?? []).filter((t) => t.id !== bonus.id), bonus]
+  db.testQuestions = [...(db.testQuestions ?? []), ...qs.slice(20, 28).map((q, i) => ({ test_id: bonus.id, question_id: q, position: i + 1 }))]
+  db.testClasses = [...(db.testClasses ?? []), { test_id: bonus.id, class_id: 'demo-class' }]
+  const study: Lesson = {
+    id: 'demo-study-1', kind: 'study', class_id: null, teacher_id: 'demo-teacher', lesson_date: addDays(today, -2), title: '스터디 · RC 가로 풀기 1회 해설',
+    body: '수업 시간에 시간 재고 푼 RC 가로 풀기 해설이에요.\n\n101. (C) 빈칸 뒤 명사 → 형용사 자리\n102. (A) 주어가 단수 → has\n103. (D) "~에도 불구하고" → despite + 명사\n\n헷갈린 문제는 채팅으로 물어보세요!',
+    video_url: '', video_due: null, status: 'published', created_at: daysAgo(2),
+    photos: [notePhoto(['RC 가로 풀기 1회', '101 (C)  102 (A)  103 (D)', '104 (B)  105 (A)  106 (C)', '시간: 10분 / 목표 8개 이상'], '#fff8ef')],
+  }
+  db.lessonClasses ??= (db.lessons ?? []).filter((l) => l.class_id && l.status === 'published').map((l) => ({ lesson_id: l.id, class_id: l.class_id!, lesson_date: l.lesson_date, video_due: l.video_due, added_at: l.created_at }))
+  db.lessons = [...(db.lessons ?? []).filter((l) => l.id !== study.id), study]
+  db.lessonClasses = [...(db.lessonClasses ?? []), { lesson_id: study.id, class_id: 'demo-class', lesson_date: study.lesson_date, video_due: null, added_at: study.created_at }]
+  const nm = (id: string) => db.users.find((u) => u.id === id)?.name ?? ''
+  db.notifications = (db.sessions ?? []).filter((x) => x.mode === 'test' && x.day > 0).map((x) => ({
+    id: uuid(), teacher_id: 'demo-teacher', student_id: x.student_id ?? null, class_id: 'demo-class', kind: 'word_test',
+    body: `토익 750 · 12월반 ${nm(x.student_id ?? '')} 학생이 Day ${x.day} 단어 테스트를 ${points(x)}점 받았습니다${passed(x) ? ' (통과)' : ''}`,
+    score: points(x), passed: passed(x), read_at: null, created_at: x.created_at ?? now(),
+  }))
+}
+
 function load(): DB {
   try {
     const raw = localStorage.getItem(KEY)
@@ -296,11 +341,14 @@ function load(): DB {
       const db = JSON.parse(raw) as DB
       if (!db.homeworks) Object.assign(db, demoStage8()) // 예전에 저장한 체험 데이터에 8단계 예시 더하기
       if (!db.hwAnswers) demoStage15(db) // 15단계 답지 예시 더하기
+      if (!db.wordSchedule) demoStage16(db) // 16단계 예시 더하기
       return db
     }
   } catch { /* 새로 만듦 */ }
   const db = seed()
   demoStage15(db)
+  if (!db.classDays) Object.assign(db, demoClassDays(db))
+  demoStage16(db)
   save(db)
   return db
 }
@@ -646,7 +694,26 @@ export function createDemoApi(): Api {
 
     async saveSession(x) {
       if (me().role !== 'student' || !isActive(me().id)) return
-      db.sessions = [...(db.sessions ?? []), { ...x, student_id: me().id, created_at: now() }]
+      const sid = me().id
+      if (x.mode === 'test' && x.day > 0) {
+        const since = (await this.wordTestSince()) ?? ''
+        const n = (db.sessions ?? []).filter((s) => s.student_id === sid && s.mode === 'test' && s.day === x.day && (s.created_at ?? '') >= since).length
+        if (n >= WT_MAX_ATTEMPTS) throw new Error(`이 Day 단어 테스트는 ${WT_MAX_ATTEMPTS}번까지 볼 수 있어요`)
+      }
+      db.sessions = [...(db.sessions ?? []), { ...x, student_id: sid, created_at: now() }]
+      if (x.mode === 'test' && x.day > 0 && x.total > 0) {
+        for (const e of db.enrollments.filter((e) => e.student_id === sid && e.status === 'active')) {
+          const c = db.classes.find((c) => c.id === e.class_id)
+          if (!c) continue
+          ;(db.notifications ??= []).push({
+            id: uuid(), teacher_id: c.teacher_id, student_id: sid, class_id: c.id, kind: 'word_test',
+            body: `${c.name} ${me().name} 학생이 Day ${x.day} 단어 테스트를 ${points(x)}점 받았습니다${passed(x) ? ' (통과)' : ''}`,
+            score: points(x), passed: passed(x), read_at: null, created_at: now(),
+          })
+        }
+        changed()
+        return
+      }
       commit()
     },
 
@@ -763,7 +830,7 @@ export function createDemoApi(): Api {
     async getTest(id) {
       const found = (db.tests ?? []).find((t) => t.id === id)
       if (!found) throw new Error('테스트를 찾을 수 없어요')
-      const test = { ...found, class_ids: testClassIds(found) }
+      const test = { ...found, class_ids: testClassIds(found), paper_photo_urls: found.paper_photos ?? [] }
       const qs = (db.testQuestions ?? [])
         .filter((x) => x.test_id === id)
         .sort((a, b) => a.position - b.position)
@@ -783,8 +850,8 @@ export function createDemoApi(): Api {
 
     async updateTest(id, patch) {
       const t = (db.tests ?? []).find((x) => x.id === id && x.teacher_id === me().id)
-      const { class_ids: _c, folder_ids: _f, q_count: _q, ...rest } = patch as Partial<Test>
-      void _c; void _f; void _q
+      const { class_ids: _c, folder_ids: _f, q_count: _q, paper_photo_urls: _u, ...rest } = patch as Partial<Test>
+      void _c; void _f; void _q; void _u
       if (t) Object.assign(t, rest)
       commit()
     },
@@ -814,8 +881,12 @@ export function createDemoApi(): Api {
 
     async myTests() {
       const sid = me().id
+      const since = (await this.wordTestSince()) ?? ''
+      const passedDay = (d: number) => (db.sessions ?? []).some((s) => s.student_id === sid && s.mode === 'test' && s.day === d && (s.created_at ?? '') >= since && passed(s))
       return (db.tests ?? [])
         .filter((t) => t.status === 'published' && db.enrollments.some((e) => testClassIds(t).includes(e.class_id) && e.student_id === sid && e.status === 'active'))
+        .filter((t) => t.bonus_day == null || passedDay(t.bonus_day))
+        .map((t) => ({ ...t, paper_photo_urls: t.paper_photos ?? [] }))
         .reverse()
     },
 
@@ -1062,7 +1133,7 @@ export function createDemoApi(): Api {
       if (!lesson) throw new Error('수업을 찾을 수 없어요')
       const qids = (db.lessonQuestions ?? []).filter((x) => x.lesson_id === lid).sort((a, b) => a.position - b.position).map((x) => x.question_id)
       return {
-        lesson: { ...lesson, assigns: (db.lessonClasses ?? []).filter((a) => a.lesson_id === lid).map((a) => ({ ...a })) },
+        lesson: { ...lesson, photo_urls: lesson.photos ?? [], assigns: (db.lessonClasses ?? []).filter((a) => a.lesson_id === lid).map((a) => ({ ...a })) },
         questions: qids.map((id) => (db.questions ?? []).find((q) => q.id === id)).filter((q): q is Question => !!q),
         extensions: (db.extensions ?? []).filter((x) => x.lesson_id === lid),
         video: (db.video ?? []).filter((x) => x.lesson_id === lid),
@@ -1080,8 +1151,8 @@ export function createDemoApi(): Api {
     async updateLesson(lid, patch) {
       const l = (db.lessons ?? []).find((x) => x.id === lid && x.teacher_id === me().id)
       if (!l) throw new Error('수업을 찾을 수 없어요')
-      const { assigns: _a, ...rest } = patch as Partial<Lesson>
-      void _a
+      const { assigns: _a, photo_urls: _p, video_done: _v, ...rest } = patch as Partial<Lesson>
+      void _a; void _p; void _v
       Object.assign(l, rest)
       commit()
     },
@@ -1123,6 +1194,8 @@ export function createDemoApi(): Api {
           video: (db.video ?? []).find((v) => v.lesson_id === l.id && v.student_id === id) ?? null,
           qTotal: (db.lessonQuestions ?? []).filter((x) => x.lesson_id === l.id).length,
           qCleared: (db.study ?? []).filter((x) => x.lesson_id === l.id && x.student_id === id && x.cleared).length,
+          attended: (db.classAtt ?? []).some((a) => a.student_id === id && a.class_id === l.class_id && a.date === l.lesson_date),
+          photo_urls: l.photos ?? [],
         }))
     },
 
@@ -1385,12 +1458,17 @@ export function createDemoApi(): Api {
     async myHomework() {
       const id = me().id
       const cls = db.enrollments.filter((e) => e.student_id === id && e.status === 'active').map((e) => e.class_id)
+      const lessons = await this.myLessons()
+      const lockInfo = (h: Homework) => {
+        const l = h.lesson_id ? lessons.find((x) => x.id === h.lesson_id) : undefined
+        return { lesson_title: l?.title, locked: !!l && !l.attended && !!l.video_url && !l.video?.completed }
+      }
       return (db.homeworks ?? [])
         .filter((h) => cls.includes(h.class_id))
         .sort((a, b) => b.created_at.localeCompare(a.created_at))
         .map((h): MyHomework => {
           const sub = (db.hwSubs ?? []).find((x) => x.homework_id === h.id && x.student_id === id)
-          return { ...h, class_name: db.classes.find((c) => c.id === h.class_id)?.name ?? '', submission: sub ? { ...sub, photo_urls: sub.photos } : null }
+          return { ...h, ...lockInfo(h), class_name: db.classes.find((c) => c.id === h.class_id)?.name ?? '', submission: sub ? { ...sub, photo_urls: sub.photos } : null }
         })
     },
 
@@ -1399,6 +1477,7 @@ export function createDemoApi(): Api {
       const id = me().id
       const h = (db.homeworks ?? []).find((x) => x.id === hid)
       if (!h || !activeIn(id, h.class_id)) throw new Error('인증할 수 없는 숙제예요')
+      if ((await this.myHomework()).find((x) => x.id === hid)?.locked) throw new Error('수업 영상을 끝까지 보면 숙제가 열려요')
       if (photos.length === 0) throw new Error('사진을 한 장 이상 올려 주세요')
       if (photos.length > 6) throw new Error('사진은 6장까지 올릴 수 있어요')
       db.hwSubs ??= []
@@ -1595,6 +1674,54 @@ export function createDemoApi(): Api {
       db.annReads ??= []
       for (const a of ids) if (!db.annReads.some((r) => r.announcement_id === a && r.student_id === id)) db.annReads.push({ announcement_id: a, student_id: id })
       commit()
+    },
+
+    // ---------- 16단계 ----------
+    async listWordSchedule(cid, from, to) {
+      return (db.wordSchedule ?? []).filter((r) => r.class_id === cid && r.date >= from && r.date <= to).sort((a, b) => a.date.localeCompare(b.date))
+    },
+
+    async setWordSchedule(classIds, rows) {
+      for (const c of classIds) {
+        myClass(c)
+        for (const r of rows) {
+          db.wordSchedule = (db.wordSchedule ?? []).filter((x) => !(x.class_id === c && x.date === r.date))
+          if (r.day != null) db.wordSchedule.push({ class_id: c, date: r.date, day: r.day })
+        }
+      }
+      commit()
+    },
+
+    async myWordSchedule() {
+      const id = me().id
+      const cls = db.enrollments.filter((e) => e.student_id === id && e.status === 'active').map((e) => e.class_id)
+      return (db.wordSchedule ?? []).filter((r) => cls.includes(r.class_id)).sort((a, b) => a.date.localeCompare(b.date))
+    },
+
+    async wordTestSince() {
+      const id = me().id
+      const cls = db.enrollments.filter((e) => e.student_id === id && e.status === 'active').map((e) => e.class_id)
+      const r = (db.termResets ?? []).filter((x) => cls.includes(x.class_id) && !x.restored_at).map((x) => x.created_at).sort().pop()
+      return r ?? null
+    },
+
+    async classWordSessions(cid, from) {
+      myClass(cid)
+      const ids = new Set(db.enrollments.filter((e) => e.class_id === cid && e.status === 'active').map((e) => e.student_id))
+      return (db.sessions ?? [])
+        .filter((s) => s.mode === 'test' && s.day > 0 && ids.has(s.student_id ?? '') && (s.created_at ?? '') >= from)
+        .map((s) => ({ ...s, student_id: s.student_id!, created_at: s.created_at! }))
+    },
+
+    async listNotifications() {
+      const id = me().id
+      return (db.notifications ?? []).filter((n) => n.teacher_id === id).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 100)
+    },
+
+    async markNotificationsRead() {
+      const id = me().id
+      for (const n of db.notifications ?? []) if (n.teacher_id === id && !n.read_at) n.read_at = now()
+      changed()
     },
 
     subscribe(onChange) {

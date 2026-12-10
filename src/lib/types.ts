@@ -142,6 +142,13 @@ export interface Test {
   folder_ids?: string[]
   /** 문항 수 (선생님 목록에서만) */
   q_count?: number
+  /** 16단계: 단어 보너스 세션이면 Day 번호 (그 Day 단어 테스트를 통과해야 열려요) */
+  bonus_day?: number | null
+  /** 16단계: 종이로 나눠 준 지문(Part 7 등)의 해설 글·사진 */
+  paper_note?: string
+  paper_photos?: string[]
+  /** 화면에 띄울 해설 사진 주소 */
+  paper_photo_urls?: string[]
 }
 
 export interface TestFolder {
@@ -291,6 +298,11 @@ export interface Lesson {
   created_at: string
   /** 선생님 화면: 적용된 반들 */
   assigns?: LessonAssign[]
+  /** 16단계: lesson = 수업 복습, study = 스터디 세션(가로 풀기 해설) */
+  kind?: 'lesson' | 'study'
+  /** 16단계: 해설 사진 (저장소 경로) */
+  photos?: string[]
+  photo_urls?: string[]
 }
 
 export interface VideoProgress {
@@ -326,6 +338,8 @@ export interface LessonSummary extends Lesson {
   video: VideoProgress | null
   qTotal: number
   qCleared: number
+  /** 16단계: 이 수업 날 수업 출석했는지 (출석하면 영상은 선택, 복습숙제가 바로 열려요) */
+  attended?: boolean
 }
 
 export interface StudyItem extends LcMedia {
@@ -366,6 +380,8 @@ export interface Homework {
   body: string
   due_at: string | null
   created_at: string
+  /** 16단계: 연결된 수업 복습 (출석했거나 영상을 다 봐야 열려요) */
+  lesson_id?: string | null
   /** 답지가 있는지 (15단계). 학생은 인증해야 내용을 볼 수 있어요 */
   has_answer?: boolean
 }
@@ -417,6 +433,10 @@ export interface HomeworkSummary extends Homework {
 export interface MyHomework extends Homework {
   class_name: string
   submission: HomeworkSubmission | null
+  /** 16단계: 연결된 수업 복습 제목 */
+  lesson_title?: string
+  /** 16단계: 결석해서 수업 영상을 아직 다 안 봄 → 잠김 */
+  locked?: boolean
 }
 
 export const REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '✅'] as const
@@ -474,6 +494,31 @@ export interface ChatMessageInput {
   body: string
   photo?: string | null
   reply_to?: string | null
+}
+
+// 16단계: 단어 스케줄표 · 선생님 알림
+export interface WordScheduleRow {
+  class_id: string
+  date: string
+  day: number
+}
+
+export interface TeacherNotification {
+  id: string
+  student_id: string | null
+  class_id: string | null
+  kind: string
+  body: string
+  score: number | null
+  passed: boolean | null
+  read_at: string | null
+  created_at: string
+}
+
+/** 반 화면: 학생별 단어 테스트 기록 */
+export interface ClassWordSession extends StudySession {
+  student_id: string
+  created_at: string
 }
 
 export interface SignUpInput {
@@ -617,8 +662,8 @@ export interface Api {
   // 8단계: 숙제 인증 (선생님)
   listHomework(): Promise<HomeworkSummary[]>
   getHomework(id: string): Promise<{ homework: Homework; submissions: HomeworkSubmission[]; students: Profile[] }>
-  createHomework(h: Pick<Homework, 'class_id' | 'title' | 'body' | 'due_at'>): Promise<Homework>
-  updateHomework(id: string, patch: Partial<Pick<Homework, 'title' | 'body' | 'due_at'>>): Promise<void>
+  createHomework(h: Pick<Homework, 'class_id' | 'title' | 'body' | 'due_at' | 'lesson_id'>): Promise<Homework>
+  updateHomework(id: string, patch: Partial<Pick<Homework, 'title' | 'body' | 'due_at' | 'lesson_id'>>): Promise<void>
   deleteHomework(id: string): Promise<void>
   reviewHomework(submissionId: string, status: HwStatus, comment: string): Promise<void>
   // 8단계: 숙제 인증 (학생)
@@ -646,6 +691,18 @@ export interface Api {
   updateAnnouncement(id: string, patch: { pinned?: boolean }): Promise<void>
   deleteAnnouncement(id: string): Promise<void>
   markAnnouncementsRead(ids: string[]): Promise<void>
+
+  // 16단계: 단어 스케줄표 · 단어 테스트 · 선생님 알림
+  listWordSchedule(classId: string, from: string, to: string): Promise<WordScheduleRow[]>
+  /** 여러 반에 같은 스케줄 저장. day 가 null 이면 그 날짜를 비워요 */
+  setWordSchedule(classIds: string[], rows: { date: string; day: number | null }[]): Promise<void>
+  myWordSchedule(): Promise<WordScheduleRow[]>
+  /** 단어 테스트 응시 횟수를 세기 시작하는 때 (새 달 시작) */
+  wordTestSince(): Promise<string | null>
+  /** 반 학생들의 단어 테스트 기록 (from 이후) */
+  classWordSessions(classId: string, from: string): Promise<ClassWordSession[]>
+  listNotifications(): Promise<TeacherNotification[]>
+  markNotificationsRead(): Promise<void>
 
   /** 채팅·공지가 바뀌면 부름 (실시간). 돌려주는 함수로 구독을 끊어요. */
   subscribe(onChange: () => void): () => void

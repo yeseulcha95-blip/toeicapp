@@ -8,6 +8,7 @@ import { LC_INFO, groupSets, isLc } from '../lib/lc'
 import { TeacherHeader } from './TeacherHome'
 import { testState } from './TeacherTests'
 import { errMsg, formatPhone, shortDate, classLabel } from '../lib/util'
+import { ExplainEditor, type EditPhoto } from '../components/Explain'
 import { KIND_LABEL, formatSeconds, makeMeaningQuestion, shuffle } from '../lib/study'
 
 type Tab = 'questions' | 'assign' | 'results'
@@ -223,11 +224,16 @@ function AssignPanel({ test, classes, unreviewed, count, onSaved }: { test: Test
   const [sec, setSec] = useState(test.per_question_sec)
   const [shuffleOn, setShuffleOn] = useState(test.shuffle)
   const [err, setErr] = useState('')
+  const [bonusOn, setBonusOn] = useState(test.bonus_day != null)
+  const [bonusDay, setBonusDay] = useState(test.bonus_day ?? 1)
+  const [paperNote, setPaperNote] = useState(test.paper_note ?? '')
+  const [paperPhotos, setPaperPhotos] = useState<EditPhoto[]>((test.paper_photos ?? []).map((p, i) => ({ path: p, url: test.paper_photo_urls?.[i] ?? p })))
+  const hasPaper = !!paperNote.trim() || paperPhotos.length > 0
 
   async function save(publish: boolean) {
     setErr('')
     if (publish && classIds.length === 0) return setErr('배정할 반을 하나 이상 골라 주세요.')
-    if (publish && count === 0) return setErr('문항이 없어요.')
+    if (publish && count === 0 && !hasPaper) return setErr('문항이 없어요. (종이 지문 해설만 올릴 때는 아래 해설을 채워 주세요)')
     if (start && end && new Date(start) >= new Date(end)) return setErr('마감이 시작보다 뒤여야 해요.')
     if (reveal === 'after_end' && !end) return setErr('"마감 후 공개"를 쓰려면 마감 시각을 정해 주세요.')
     try {
@@ -240,6 +246,9 @@ function AssignPanel({ test, classes, unreviewed, count, onSaved }: { test: Test
         per_question_sec: sec,
         shuffle: shuffleOn,
         status: publish ? 'published' : 'draft',
+        bonus_day: bonusOn ? bonusDay : null,
+        paper_note: paperNote.trim(),
+        paper_photos: paperPhotos.map((p) => p.path),
       })
       onSaved(publish ? '반에 배정했어요. 학생 앱에 바로 보여요.' : test.status === 'published' ? '배정을 취소했어요' : '저장했어요')
     } catch (e) {
@@ -280,6 +289,18 @@ function AssignPanel({ test, classes, unreviewed, count, onSaved }: { test: Test
         </div>
       </div>
       <label className="check"><input type="checkbox" checked={shuffleOn} onChange={(e) => setShuffleOn(e.target.checked)} /> 학생마다 문항 순서 섞기</label>
+      <div className="card tight stack bonus-card" style={{ gap: 8 }}>
+        <label className="check"><input type="checkbox" checked={bonusOn} onChange={(e) => setBonusOn(e.target.checked)} /> <b>단어 보너스 세션으로 쓰기</b></label>
+        {bonusOn && (
+          <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+            <span className="small">Day</span>
+            <input className="input" type="number" min={1} max={60} style={{ width: 90 }} value={bonusDay} onChange={(e) => setBonusDay(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} aria-label="Day 번호" />
+            <span className="small muted">단어 테스트를 90점 이상으로 통과한 학생에게만 열려요 (선택 학습)</span>
+          </div>
+        )}
+        <ExplainEditor label="종이 지문 해설 (Part 7 등, 선택)" hint="지문은 종이로 나눠 주고, 앱에서는 이 해설만 보여요. 문항 없이 해설만 올려도 돼요."
+          text={paperNote} setText={setPaperNote} photos={paperPhotos} setPhotos={setPaperPhotos} />
+      </div>
       {unreviewed > 0 && <div className="notice small">검수 전 문항이 {unreviewed}개 있어요. 그대로 배정해도 되지만, 먼저 확인하는 걸 권해요.</div>}
       {err && <div className="error">{err}</div>}
       <div className="row">

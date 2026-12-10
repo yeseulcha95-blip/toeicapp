@@ -5,9 +5,10 @@ import type { ClassRow, Enrollment, Preadd, StudentStats, TermReset } from '../l
 import { Icon, Modal, useToast } from '../components/ui'
 import { ClassForm, TeacherHeader } from './TeacherHome'
 import ClassDaysPanel from './ClassDaysPanel'
+import WordSchedulePanel from './WordSchedulePanel'
 import { copyText, digits, errMsg, formatPhone, inviteLink, kstDate, shortDate } from '../lib/util'
 
-type Tab = 'active' | 'pending' | 'waiting' | 'withdrawn' | 'days'
+type Tab = 'active' | 'pending' | 'waiting' | 'withdrawn' | 'days' | 'words'
 
 export default function TeacherClass() {
   const { id = '' } = useParams()
@@ -154,8 +155,11 @@ export default function TeacherClass() {
             <button role="tab" aria-selected={tab === 'days'} className={tab === 'days' ? 'on' : ''} onClick={() => { setTab('days'); setSelected(new Set()) }}>
               수업 날짜·출석
             </button>
+            <button role="tab" aria-selected={tab === 'words'} className={tab === 'words' ? 'on' : ''} onClick={() => { setTab('words'); setSelected(new Set()) }}>
+              단어 스케줄·테스트
+            </button>
           </div>
-          <label className="search" style={tab === 'days' ? { visibility: 'hidden' } : undefined}>
+          <label className="search" style={tab === 'days' || tab === 'words' ? { visibility: 'hidden' } : undefined}>
             {Icon.search()}
             <span style={{ position: 'absolute', left: -9999 }}>학생 검색</span>
             <input placeholder="이름으로 검색" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -300,6 +304,7 @@ export default function TeacherClass() {
         )}
 
         {tab === 'days' && <ClassDaysPanel cls={cls} active={active} toast={toast.show} />}
+        {tab === 'words' && <WordSchedulePanel cls={cls} active={active} toast={toast.show} />}
 
         {tab === 'withdrawn' && (
           <div className="table-wrap">

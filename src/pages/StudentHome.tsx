@@ -8,6 +8,8 @@ import { studentTestState } from './StudentTest'
 import { Bar, Icon } from '../components/ui'
 import { JoinForm } from './Join'
 import { errMsg, hm, kstDate, streak } from '../lib/util'
+import type { StudySession, WordScheduleRow } from '../lib/types'
+import { WT_MAX_ATTEMPTS, WT_PASS, todaysDay, wordTestState } from '../lib/wordTest'
 
 export function lastDay(): number | null {
   let v = 0
@@ -55,6 +57,9 @@ export default function StudentHome() {
   const [hw, setHw] = useState<MyHomework[]>([])
   const [unreadChat, setUnreadChat] = useState(0)
   const [notices, setNotices] = useState<Announcement[]>([])
+  const [ws, setWs] = useState<WordScheduleRow[]>([])
+  const [sessions, setSessions] = useState<StudySession[]>([])
+  const [since, setSince] = useState<string | null>(null)
   const todayKst = kstDate()
 
   useEffect(() => {
@@ -81,8 +86,12 @@ export default function StudentHome() {
           setCdays(cd)
           setCatt(ca)
           setTodaySec(logs.reduce((s2, l) => s2 + l.seconds, 0))
-          const ls = await api.myLessons().catch(() => [])
-          if (alive) setLessons(ls)
+          const [ls, w, ss, sn] = await Promise.all([api.myLessons().catch(() => []), api.myWordSchedule().catch(() => []), api.mySessions().catch(() => []), api.wordTestSince().catch(() => null)])
+          if (!alive) return
+          setLessons(ls)
+          setWs(w)
+          setSessions(ss)
+          setSince(sn)
           const [h, uc, an] = await Promise.all([api.myHomework().catch(() => []), api.chatUnread().catch(() => 0), api.listAnnouncements().catch(() => [])])
           if (!alive) return
           setHw(h)
@@ -129,7 +138,9 @@ export default function StudentHome() {
   const canStudy = isTeacher || active.length > 0
   const totalKnown = days.reduce((s, [, d]) => s + d.known, 0)
   const wrongNote = progress.filter((p) => p.in_wrong_note).length
-  const cont = lastDay() ?? 1
+  const todayDay = todaysDay(ws, todayKst)
+  const todayTest = todayDay != null ? wordTestState(sessions, todayDay, since) : null
+  const cont = lastDay() ?? todayDay ?? 1
   const contStat = days.find(([d]) => d === cont)?.[1]
   const today = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' })
   const attended = !!att?.includes(todayKst)
@@ -279,6 +290,24 @@ export default function StudentHome() {
               </div>
             </>
           )}
+          {todayTest && (
+            <Link to={`/s/day/${todayTest.day}`} className={`card stack word-today ${todayTest.passed ? '' : 'reminder'}`} style={{ color: 'var(--ink)', gap: 8 }}>
+              <div className="between">
+                <span className="small bold" style={{ color: 'var(--orange)' }}>오늘의 단어 · 매일 필수</span>
+                <span className={`chip ${todayTest.passed ? 'green' : todayTest.closed ? 'red' : 'orange'}`}>
+                  {todayTest.passed ? `통과 ${todayTest.best}점` : todayTest.closed ? '기회 끝' : todayTest.used ? `최고 ${todayTest.best}점 · ${todayTest.left}번 남음` : '테스트 전'}
+                </span>
+              </div>
+              <div style={{ fontSize: 24, fontWeight: 800 }}>Day {todayTest.day}</div>
+              <div className="flow-steps">
+                <span><span className="lbl">1. 암기</span>선택</span>
+                <span><span className="lbl">2. 리콜</span>선택</span>
+                <span className={todayTest.passed ? 'on' : 'need'}><span className="lbl">3. 테스트</span>{todayTest.passed ? '통과 ✓' : '필수'}</span>
+                <span className={todayTest.passed ? '' : 'locked'}><span className="lbl">보너스</span>{todayTest.passed ? '열림' : '🔒'}</span>
+              </div>
+              <span className="tiny muted">60문제 · 문제당 5초 · {WT_MAX_ATTEMPTS}번까지 · {WT_PASS}점 이상 통과</span>
+            </Link>
+          )}
           <div className="card stack">
             <div className="between">
               <span className="small bold" style={{ color: 'var(--indigo)' }}>이어서 학습</span>
@@ -327,7 +356,7 @@ export default function StudentHome() {
 
           {tests.length > 0 && (
             <div className="card stack" style={{ gap: 10 }}>
-              <span className="small bold" style={{ color: 'var(--orange)' }}>선생님 테스트</span>
+              <span className="small bold" style={{ color: 'var(--orange)' }}>선생님 테스트 · 단어 보너스</span>
               {tests.map((t) => {
                 const mine = attempts.filter((a) => a.test_id === t.id)
                 const st = studentTestState(t, mine)
@@ -335,7 +364,7 @@ export default function StudentHome() {
                 return (
                   <Link key={t.id} to={`/s/tests/${t.id}`} className="between" style={{ color: 'var(--ink)', minHeight: 44 }}>
                     <span>
-                      <span className="bold" style={{ display: 'block' }}>{t.title}</span>
+                      <span className="bold" style={{ display: 'block' }}>{t.bonus_day != null && <span style={{ color: 'var(--orange)' }}>{Icon.gift(14)} </span>}{t.title}</span>
                       <span className="tiny muted">{t.end_at ? `마감 ${new Date(t.end_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : '마감 없음'}{best >= 0 ? ` · 최고 ${best}/${mine[0].total}` : ''}</span>
                     </span>
                     <span className={`chip ${st.open ? 'orange' : ''}`}>{st.label}</span>

@@ -5,6 +5,8 @@ import { useSession } from '../lib/session'
 import type { Attempt, ClassAttendance, ClassDay, PlannerItem, StudySession, TimerLog } from '../lib/types'
 import { BackButton, Icon } from '../components/ui'
 import { addDays, errMsg, hm, kstDate, monthRange, streak } from '../lib/util'
+import type { WordScheduleRow } from '../lib/types'
+import { wordTestState } from '../lib/wordTest'
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -27,6 +29,8 @@ export default function StudentCalendar() {
   const [plan, setPlan] = useState<PlannerItem[]>([])
   const [sessions, setSessions] = useState<StudySession[]>([])
   const [attempts, setAttempts] = useState<Attempt[]>([])
+  const [ws, setWs] = useState<WordScheduleRow[]>([])
+  const [since, setSince] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -45,6 +49,8 @@ export default function StudentCalendar() {
       setPlan(p)
       setSessions(s)
       setAttempts(at)
+      api.myWordSchedule().then(setWs).catch(() => {})
+      api.wordTestSince().then(setSince).catch(() => {})
     } catch (e) {
       setErr(errMsg(e))
     }
@@ -69,6 +75,13 @@ export default function StudentCalendar() {
   }, [plan])
 
   const inMonth = (d: string) => d >= r.from && d <= r.to
+  // 단어 스케줄표: 날짜 → Day (여러 반이면 첫 번째 반)
+  const dayByDate = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const x of ws) if (!m.has(x.date)) m.set(x.date, x.day)
+    return m
+  }, [ws])
+  const monthSchedule = [...dayByDate.entries()].filter(([d]) => inMonth(d)).sort((a, b) => a[0].localeCompare(b[0]))
   const monthAtt = att.filter(inMonth).length
   const monthClassDays = [...daySet].filter(inMonth)
   const monthClassAtt = [...cattSet].filter(inMonth).length
@@ -157,6 +170,7 @@ export default function StudentCalendar() {
               >
                 <span className="n">{Number(d.slice(8))}</span>
                 <span className="m">{sec ? `${Math.round(sec / 60)}분` : ''}</span>
+                {dayByDate.has(d) && <span className="tiny" style={{ fontSize: 9, color: 'var(--indigo)', fontWeight: 700, lineHeight: 1 }}>D{dayByDate.get(d)}</span>}
                 {items.length > 0 && <span className={`p ${allDone ? 'done' : ''}`} />}
               </button>
             )
@@ -210,6 +224,33 @@ export default function StudentCalendar() {
           </div>
         )}
       </div>
+
+      {monthSchedule.length > 0 && (
+        <div className="card stack">
+          <div className="between">
+            <b>{mm}월 단어 스케줄</b>
+            <span className="tiny muted">단어 테스트 매일 필수 · 90점 통과</span>
+          </div>
+          <table className="ws-table">
+            <thead><tr><th>날짜</th><th>Day</th><th>단어 테스트</th></tr></thead>
+            <tbody>
+              {monthSchedule.map(([d, day]) => {
+                const stt = wordTestState(sessions, day, since)
+                const late = d < today
+                const label = stt.passed ? `통과 ${stt.best}점` : stt.used ? `${stt.best}점 · ${stt.used}/3회` : d > today ? '-' : late ? '미응시' : '오늘'
+                return (
+                  <tr key={d} style={d === today ? { background: '#f2f4ff' } : undefined}>
+                    <td>{Number(d.slice(5, 7))}/{Number(d.slice(8))} ({DOW[new Date(`${d}T12:00:00Z`).getUTCDay()]})</td>
+                    <td><Link to={`/s/day/${day}`}>Day {day}</Link></td>
+                    <td style={{ color: stt.passed ? 'var(--ok)' : stt.used || (late && d <= today) ? 'var(--orange)' : 'var(--muted)', fontWeight: 600 }}>{label}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+          <span className="tiny muted">선생님이 매달 올려 주는 스케줄이에요.</span>
+        </div>
+      )}
 
       <div className="tiny muted center">이번 달 할 일 {planDone}/{plan.length} 완료</div>
     </div>

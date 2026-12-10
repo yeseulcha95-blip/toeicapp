@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
-import type { LessonSummary } from '../lib/types'
+import type { LessonSummary, MyHomework } from '../lib/types'
+import { ExplainBlock } from '../components/Explain'
 import { BackButton, Bar } from '../components/ui'
 import { VideoPlayer, mmss } from '../components/VideoPlayer'
 import { dueInfo, lessonDone, videoPct } from '../lib/lesson'
@@ -27,9 +28,10 @@ function LessonStatus({ l }: { l: LessonSummary }) {
   const due = dueInfo(l.due, done)
   return (
     <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-      {l.video_url && <span className={`chip ${l.video?.completed ? 'green' : ''}`}>영상 {l.video?.completed ? '완료' : `${videoPct(l.video?.watched_seconds ?? 0, l.video?.duration ?? 0)}%`}</span>}
+      {l.kind !== 'study' && <span className={`chip ${l.attended ? 'red-solid' : ''}`}>{l.attended ? '수업 출석' : '결석'}</span>}
+      {l.video_url && <span className={`chip ${l.video?.completed ? 'green' : ''}`}>영상 {l.video?.completed ? '완료' : `${videoPct(l.video?.watched_seconds ?? 0, l.video?.duration ?? 0)}%`}{l.attended && !l.video?.completed ? ' · 선택' : ''}</span>}
       {l.qTotal > 0 && <span className={`chip ${l.qCleared >= l.qTotal ? 'green' : ''}`}>스터디 {l.qCleared}/{l.qTotal}</span>}
-      <span className={`chip ${due.tone === 'red' ? 'orange' : due.tone}`}>{due.text}</span>
+      {l.kind !== 'study' && <span className={`chip ${due.tone === 'red' ? 'orange' : due.tone}`}>{due.text}</span>}
     </div>
   )
 }
@@ -41,7 +43,11 @@ export default function StudentLessons() {
   useEffect(() => {
     api.myLessons().then(setList).catch((e) => setErr(errMsg(e)))
   }, [])
-  const todo = (list ?? []).filter((l) => !lessonDone(l))
+  const [tab, setTab] = useState<'lesson' | 'study'>('lesson')
+  const all = list ?? []
+  const studies = all.filter((l) => l.kind === 'study')
+  const shown = all.filter((l) => (tab === 'study' ? l.kind === 'study' : l.kind !== 'study'))
+  const todo = all.filter((l) => !lessonDone(l))
   return (
     <div className="mobile">
       <div className="row">
@@ -51,8 +57,15 @@ export default function StudentLessons() {
       {err && <div className="error">{err}</div>}
       {!list && !err && <div className="muted center">불러오는 중…</div>}
       {list && list.length === 0 && <div className="notice">아직 선생님이 올린 수업 복습이 없어요.</div>}
-      {list && list.length > 0 && <div className="small muted">남은 복습 {todo.length}개 · 영상은 90% 이상 보면 완료, 스터디는 문제마다 2번 연속 맞히면 통과예요.</div>}
-      {list?.map((l) => (
+      {studies.length > 0 && (
+        <div className="seg" role="tablist">
+          <button role="tab" aria-selected={tab === 'lesson'} className={tab === 'lesson' ? 'on' : ''} onClick={() => setTab('lesson')}>수업 복습 {all.length - studies.length}</button>
+          <button role="tab" aria-selected={tab === 'study'} className={tab === 'study' ? 'on' : ''} onClick={() => setTab('study')}>스터디 해설 {studies.length}</button>
+        </div>
+      )}
+      {list && list.length > 0 && tab === 'lesson' && <div className="small muted" style={{ lineHeight: 1.5 }}>남은 복습 {todo.length}개 · 수업에 출석했으면 복습숙제가 바로 열리고, 결석했으면 수업 영상을 끝까지(90%) 봐야 숙제가 열려요.</div>}
+      {list && tab === 'study' && <div className="small muted">현장에서 시간 재고 푼 가로 풀기 문제의 해설이에요.</div>}
+      {shown.map((l) => (
         <Link key={l.id} to={`/s/lessons/${l.id}`} className="card stack" style={{ color: 'var(--ink)', gap: 8 }}>
           <div className="between">
             <span className="tiny muted">{lessonDateLabel(l.lesson_date)}</span>
@@ -74,12 +87,14 @@ export function StudentLesson() {
   const [err, setErr] = useState('')
   const [liveAdd, setLiveAdd] = useState(0)
   const [liveDur, setLiveDur] = useState(0)
+  const [hw, setHw] = useState<MyHomework[]>([])
   const load = useCallback(async () => {
     try {
       const all = await api.myLessons()
       const found = all.find((x) => x.id === id)
       if (!found) throw new Error('볼 수 없는 수업이에요')
       setL(found)
+      api.myHomework().then((h) => setHw(h.filter((x) => x.lesson_id === id))).catch(() => {})
     } catch (e) {
       setErr(errMsg(e))
     }
@@ -118,6 +133,29 @@ export function StudentLesson() {
       </div>
       <LessonStatus l={l} />
 
+      {l.kind !== 'study' && (
+        <div className="flow-steps" aria-label="수업 복습 순서">
+          <span className={l.attended ? 'on' : 'need'}><span className="lbl">1. 수업</span>{l.attended ? '출석 ✓' : '결석'}</span>
+          {l.video_url && <span className={v?.completed ? 'on' : l.attended ? '' : 'need'}><span className="lbl">2. 영상</span>{v?.completed ? '완료 ✓' : l.attended ? '선택' : '필수'}</span>}
+          <span className={hw.length && hw.every((h) => h.submission) ? 'on' : hw.some((h) => h.locked) ? 'locked' : ''}><span className="lbl">{l.video_url ? 3 : 2}. 복습숙제</span>{hw.length === 0 ? '없음' : hw.every((h) => h.submission) ? '인증 ✓' : hw.some((h) => h.locked) ? '잠김' : '열림'}</span>
+        </div>
+      )}
+      {hw.length > 0 && (
+        <Link to="/s/homework" className={hw.some((h) => h.locked) ? 'lock-note' : 'card tight between'} style={{ color: 'var(--ink)' }}>
+          {hw.some((h) => h.locked) ? (
+            <>
+              <span className="answer-lock-ico">🔒</span>
+              <span className="grow small"><b style={{ display: 'block' }}>복습숙제가 잠겨 있어요</b>수업에 결석해서 영상을 끝까지 보면 열려요.</span>
+            </>
+          ) : (
+            <>
+              <span className="grow"><span className="tiny muted" style={{ display: 'block' }}>복습숙제 · 사진으로 인증하면 답지가 열려요</span><b>{hw.map((h) => h.title).join(', ')}</b></span>
+              <span className={`chip ${hw.every((h) => h.submission) ? 'green' : 'orange'}`}>{hw.every((h) => h.submission) ? '인증 완료' : '인증하기 ›'}</span>
+            </>
+          )}
+        </Link>
+      )}
+
       {l.video_url && (
         <div className="card stack" style={{ padding: 12 }}>
           <VideoPlayer url={l.video_url} startAt={v && !v.completed ? v.last_pos : 0} onProgress={onProgress} onLive={onLive} />
@@ -134,10 +172,11 @@ export function StudentLesson() {
 
       {l.body.trim() && (
         <div className="card stack">
-          <b>수업 자료</b>
+          <b>{l.kind === 'study' ? '해설' : '수업 자료'}</b>
           <Linkify text={l.body} />
         </div>
       )}
+      <ExplainBlock title={l.kind === 'study' ? '해설 사진' : '자료 사진'} urls={l.photo_urls} />
 
       {l.qTotal > 0 && (
         <div className="card stack">
