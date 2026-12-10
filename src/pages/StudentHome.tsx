@@ -276,7 +276,7 @@ export default function StudentHome() {
                 <Link to={newNotices.length > 0 && unreadChat === 0 ? '/s/chat/notices' : '/s/chat'}>
                   <span className="q-ico">{Icon.chat(20)}{unreadChat + newNotices.length > 0 && <span className="badge">{unreadChat + newNotices.length > 99 ? '99+' : unreadChat + newNotices.length}</span>}</span>
                   <span className="bold">채팅 · 공지</span>
-                  <span className="tiny muted">{unreadChat ? `새 메시지 ${unreadChat}개` : newNotices.length ? `새 공지 ${newNotices.length}개` : '선생님께 1:1 질문'}</span>
+                  <span className="tiny muted">선생님 1:1 · 반 공지</span>
                 </Link>
               </div>
               <div className="quick">
