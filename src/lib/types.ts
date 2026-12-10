@@ -366,6 +366,26 @@ export interface Homework {
   body: string
   due_at: string | null
   created_at: string
+  /** 답지가 있는지 (15단계). 학생은 인증해야 내용을 볼 수 있어요 */
+  has_answer?: boolean
+}
+
+/** 15단계: 숙제 답지 파일 */
+export interface AnswerFile {
+  /** 저장소 경로 (체험 모드에서는 파일 데이터) */
+  path: string
+  name: string
+  kind: 'image' | 'pdf'
+  /** 화면에 띄울 주소 */
+  url?: string
+}
+
+/** 15단계: 숙제 답지 — 학생은 인증한 뒤에만 받을 수 있어요 */
+export interface HomeworkAnswer {
+  homework_id: string
+  files: AnswerFile[]
+  answer_text: string
+  updated_at: string
 }
 
 export type HwStatus = 'submitted' | 'checked' | 'redo'
@@ -604,6 +624,12 @@ export interface Api {
   // 8단계: 숙제 인증 (학생)
   myHomework(): Promise<MyHomework[]>
   submitHomework(homeworkId: string, photos: string[], note: string): Promise<void>
+  /** 15단계: 답지 파일 올리기(선생님) → 경로 */
+  uploadAnswerFile(file: Blob, name: string): Promise<AnswerFile>
+  /** 15단계: 답지 받기. 학생이 아직 인증하지 않았으면 null */
+  getHomeworkAnswer(homeworkId: string): Promise<HomeworkAnswer | null>
+  /** 15단계: 답지 저장(파일·메모가 모두 비면 지워요) */
+  saveHomeworkAnswer(homeworkId: string, files: AnswerFile[], answerText: string): Promise<void>
 
   // 8단계: 1:1 채팅 (partnerId = 선생님이면 학생 id, 학생이면 선생님 id)
   chatThreads(): Promise<ChatThread[]>

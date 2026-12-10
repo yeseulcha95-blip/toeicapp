@@ -1,6 +1,6 @@
 // 체험 모드: Supabase 연결 전에도 앱을 눌러 볼 수 있도록 브라우저 안(localStorage)에 가짜 데이터를 둡니다.
 // 실제 서버와 같은 규칙(초대 코드, 승인, 퇴원 시 학습 기록 삭제 등)을 흉내 냅니다.
-import type { Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, Enrollment, Lesson, ClassAttendance, ClassDay, LessonAssign, LessonExtension, LessonSummary, StudyProgressRow, VideoProgress, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
+import type { HomeworkAnswer, Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, Enrollment, Lesson, ClassAttendance, ClassDay, LessonAssign, LessonExtension, LessonSummary, StudyProgressRow, VideoProgress, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
 import demoQuestions from '../data/demo-questions.json'
 import demoWords from '../data/demo-words.json'
 import { demoLc } from '../data/demo-lc'
@@ -33,6 +33,7 @@ interface DB {
   termArchives?: (Omit<TermArchive, 'label' | 'created_at' | 'restored_at'> & { data: DB['progress'] })[]
   homeworks?: Homework[]
   hwSubs?: Omit<HomeworkSubmission, 'photo_urls' | 'student'>[]
+  hwAnswers?: HomeworkAnswer[]
   chat?: Omit<ChatMessage, 'photo_url'>[]
   chatReads?: { teacher_id: string; student_id: string; user_id: string; last_read_at: string }[]
   announcements?: Omit<Announcement, 'photo_url' | 'class_name' | 'read' | 'read_count' | 'total' | 'readers'>[]
@@ -274,16 +275,32 @@ function demoClassDays(db: DB): Pick<DB, 'classDays' | 'classAtt'> {
   return { classDays, classAtt }
 }
 
+// 15단계 체험용: Day 1 숙제에 답지(사진 한 장 + 정답 메모)
+function demoStage15(db: DB) {
+  db.hwAnswers = []
+  const hw = (db.homeworks ?? []).find((h) => h.id === 'demo-hw-1')
+  if (!hw) return
+  hw.has_answer = true
+  db.hwAnswers.push({
+    homework_id: hw.id,
+    files: [{ path: notePhoto(['Day 1 답지', 'adjust  조정하다, 적응하다', 'replace  교체하다, 대신하다', 'arrange  준비하다, 정리하다', 'attend  참석하다', 'confirm  확인하다', 'submit  제출하다'], '#f3f7ff'), name: 'Day 1 답지.jpg', kind: 'image' }],
+    answer_text: '뜻까지 맞게 썼는지 스스로 채점해 보세요.\n헷갈린 단어는 채팅으로 물어봐도 돼요!',
+    updated_at: daysAgo(1),
+  })
+}
+
 function load(): DB {
   try {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const db = JSON.parse(raw) as DB
       if (!db.homeworks) Object.assign(db, demoStage8()) // 예전에 저장한 체험 데이터에 8단계 예시 더하기
+      if (!db.hwAnswers) demoStage15(db) // 15단계 답지 예시 더하기
       return db
     }
   } catch { /* 새로 만듦 */ }
   const db = seed()
+  demoStage15(db)
   save(db)
   return db
 }
@@ -1352,6 +1369,7 @@ export function createDemoApi(): Api {
       if (h) myClass(h.class_id)
       db.homeworks = (db.homeworks ?? []).filter((x) => x.id !== hid)
       db.hwSubs = (db.hwSubs ?? []).filter((x) => x.homework_id !== hid)
+      db.hwAnswers = (db.hwAnswers ?? []).filter((x) => x.homework_id !== hid)
       changed()
     },
 
@@ -1388,6 +1406,45 @@ export function createDemoApi(): Api {
       const patch = { photos, note: note.slice(0, 500), status: 'submitted' as const, submitted_at: now(), checked_at: null }
       if (cur) Object.assign(cur, patch)
       else db.hwSubs.push({ id: uuid(), homework_id: hid, student_id: id, teacher_comment: '', ...patch })
+      try {
+        changed()
+      } catch {
+        throw new Error('이 기기 저장 공간이 꽉 찼어요. 위쪽 ‘처음 상태로’를 누르고 다시 해 보세요.')
+      }
+    },
+
+    // ---------- 15단계: 숙제 답지 ----------
+    async uploadAnswerFile(file, name) {
+      if (me().role !== 'teacher') throw new Error('선생님만 답지를 올릴 수 있어요')
+      if (file.size > 900 * 1024) throw new Error('체험판에서는 작은 파일만 올릴 수 있어요. 실제 앱에서는 20MB까지 올라가요.')
+      const path = await new Promise<string>((res, rej) => {
+        const r = new FileReader()
+        r.onload = () => res(String(r.result))
+        r.onerror = () => rej(new Error('파일을 읽지 못했어요'))
+        r.readAsDataURL(file)
+      })
+      return { path, name: name.slice(0, 120), kind: file.type === 'application/pdf' ? 'pdf' : 'image' }
+    },
+
+    async getHomeworkAnswer(hid) {
+      const h = (db.homeworks ?? []).find((x) => x.id === hid)
+      if (!h) return null
+      const u = me()
+      const teacher = u.role === 'teacher' && db.classes.some((c) => c.id === h.class_id && c.teacher_id === u.id)
+      const unlocked = activeIn(u.id, h.class_id) && (db.hwSubs ?? []).some((x) => x.homework_id === hid && x.student_id === u.id)
+      if (!teacher && !unlocked) return null
+      const a = (db.hwAnswers ?? []).find((x) => x.homework_id === hid)
+      return a ? { ...a, files: a.files.map((f) => ({ ...f, url: f.path })) } : null
+    },
+
+    async saveHomeworkAnswer(hid, files, text) {
+      const h = (db.homeworks ?? []).find((x) => x.id === hid)
+      if (!h) throw new Error('숙제를 찾을 수 없어요')
+      myClass(h.class_id)
+      db.hwAnswers = (db.hwAnswers ?? []).filter((x) => x.homework_id !== hid)
+      const clean = files.map(({ path, name, kind }) => ({ path, name, kind }))
+      h.has_answer = clean.length > 0 || !!text.trim()
+      if (h.has_answer) db.hwAnswers.push({ homework_id: hid, files: clean, answer_text: text.trim().slice(0, 4000), updated_at: now() })
       try {
         changed()
       } catch {

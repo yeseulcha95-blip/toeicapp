@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassAttendance, ClassDay, ClassRow, ClassSeat, Lesson, LessonAssign, LessonExtension, LessonSummary, StudyAnswer, StudyItem, StudyProgressRow, VideoProgress, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
+import type { AnswerFile, HomeworkAnswer, Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassAttendance, ClassDay, ClassRow, ClassSeat, Lesson, LessonAssign, LessonExtension, LessonSummary, StudyAnswer, StudyItem, StudyProgressRow, VideoProgress, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
 import { kstDate, usernameToEmail } from './util'
 
 function friendly(message: string): string {
@@ -795,6 +795,45 @@ export function createSupabaseApi(url: string, key: string): Api {
 
     async submitHomework(hid, photos, note) {
       check(await sb.rpc('submit_homework', { p_homework: hid, p_photos: photos, p_note: note }))
+    },
+
+    // ---------- 15단계: 숙제 답지 ----------
+    async uploadAnswerFile(file, name) {
+      const id = await uid()
+      const pdf = file.type === 'application/pdf'
+      const ext = pdf ? 'pdf' : file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : file.type === 'image/gif' ? 'gif' : 'jpg'
+      const path = `${id}/${crypto.randomUUID()}.${ext}`
+      const { error } = await sb.storage.from('answer-keys').upload(path, file, { contentType: file.type || 'image/jpeg', upsert: false })
+      if (error) throw new Error(/bucket|not found/i.test(error.message) ? '답지 저장소가 아직 없어요. migration-15.sql 을 먼저 실행해 주세요.' : friendly(error.message))
+      return { path, name: name.slice(0, 120), kind: pdf ? 'pdf' : 'image' }
+    },
+
+    async getHomeworkAnswer(hid) {
+      const { data, error } = await sb.from('homework_answers').select('*').eq('homework_id', hid).maybeSingle()
+      if (error) {
+        if (/homework_answers/.test(error.message) && /exist|find|schema/i.test(error.message)) return null // 15단계 전
+        throw new Error(friendly(error.message))
+      }
+      if (!data) return null
+      const a = data as HomeworkAnswer
+      const files = (a.files ?? []) as AnswerFile[]
+      if (files.length) {
+        const { data: urls, error: e2 } = await sb.storage.from('answer-keys').createSignedUrls(files.map((f) => f.path), 3600)
+        if (e2) throw new Error(friendly(e2.message))
+        const m = new Map((urls ?? []).map((u) => [u.path, u.signedUrl]))
+        for (const f of files) f.url = m.get(f.path) ?? ''
+      }
+      return { ...a, files }
+    },
+
+    async saveHomeworkAnswer(hid, files, text) {
+      const clean = files.map(({ path, name, kind }) => ({ path, name, kind }))
+      if (clean.length === 0 && !text.trim()) {
+        check(await sb.from('homework_answers').delete().eq('homework_id', hid))
+        return
+      }
+      const id = await uid()
+      check(await sb.from('homework_answers').upsert({ homework_id: hid, teacher_id: id, files: clean, answer_text: text.trim().slice(0, 4000), updated_at: new Date().toISOString() }))
     },
 
     // ---------- 8단계: 1:1 채팅 ----------
