@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
-import type { ClassRow, Question, Test, Word } from '../lib/types'
-import { Icon, Modal } from '../components/ui'
+import type { ClassRow, Question, Test, TestFolder, Word } from '../lib/types'
+import { Icon, Modal, useToast } from '../components/ui'
 import { TeacherHeader } from './TeacherHome'
 import { errMsg, shortDate } from '../lib/util'
 import { makeMeaningQuestion, shuffle } from '../lib/study'
@@ -15,22 +15,91 @@ export function testState(t: Test) {
   return { label: '응시 중', cls: 'green' }
 }
 
+type View = { kind: 'all' } | { kind: 'unassigned' } | { kind: 'class'; id: string } | { kind: 'folder'; id: string }
+
 export default function TeacherTests() {
+  const toast = useToast()
   const [tests, setTests] = useState<Test[] | null>(null)
   const [classes, setClasses] = useState<ClassRow[]>([])
+  const [folders, setFolders] = useState<TestFolder[]>([])
   const [creating, setCreating] = useState(false)
   const [err, setErr] = useState('')
+  const [view, setView] = useState<View>({ kind: 'all' })
+  const [q, setQ] = useState('')
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const [lastClicked, setLastClicked] = useState<string | null>(null)
+  const [modal, setModal] = useState<null | 'class' | 'folder' | 'delete' | 'newFolder' | { rename: TestFolder } | { delFolder: TestFolder }>(null)
 
-  useEffect(() => {
-    Promise.all([api.listTests(), api.listClasses()])
-      .then(([t, c]) => {
-        setTests(t)
-        setClasses(c)
-      })
-      .catch((e) => setErr(errMsg(e)))
+  const load = useCallback(async () => {
+    try {
+      const [t, c, f] = await Promise.all([api.listTests(), api.listClasses(), api.listTestFolders().catch(() => [] as TestFolder[])])
+      setTests(t)
+      setClasses(c)
+      setFolders(f)
+    } catch (e) {
+      setErr(errMsg(e))
+    }
   }, [])
+  useEffect(() => {
+    load()
+  }, [load])
 
-  const className = (id: string | null) => classes.find((c) => c.id === id)?.name ?? '반 미지정'
+  const className = (id: string) => classes.find((c) => c.id === id)?.name ?? '(삭제된 반)'
+  const inView = (t: Test) =>
+    view.kind === 'all' ? true
+      : view.kind === 'unassigned' ? !(t.class_ids ?? []).length
+        : view.kind === 'class' ? (t.class_ids ?? []).includes(view.id)
+          : (t.folder_ids ?? []).includes(view.id)
+  const shown = (tests ?? []).filter((t) => inView(t) && (!q.trim() || t.title.toLowerCase().includes(q.trim().toLowerCase())))
+  const selected = (tests ?? []).filter((t) => sel.has(t.id))
+  const allOn = shown.length > 0 && shown.every((t) => sel.has(t.id))
+  const viewTitle =
+    view.kind === 'all' ? '만든 테스트' : view.kind === 'unassigned' ? '반 미배정' : view.kind === 'class' ? className(view.id) : folders.find((f) => f.id === view.id)?.name ?? '폴더'
+  const count = (v: View) => (tests ?? []).filter((t) => {
+    if (v.kind === 'all') return true
+    if (v.kind === 'unassigned') return !(t.class_ids ?? []).length
+    if (v.kind === 'class') return (t.class_ids ?? []).includes(v.id)
+    return (t.folder_ids ?? []).includes(v.id)
+  }).length
+  const same = (a: View, b: View) => a.kind === b.kind && ('id' in a ? a.id : '') === ('id' in b ? b.id : '')
+
+  function go(v: View) {
+    setView(v)
+    setSel(new Set())
+  }
+
+  // 체크: Shift를 누른 채 누르면 사이에 있는 테스트를 한꺼번에
+  function check(id: string, on: boolean, shift: boolean) {
+    const s = new Set(sel)
+    if (shift && lastClicked) {
+      const ids = shown.map((t) => t.id)
+      const a = ids.indexOf(lastClicked)
+      const b = ids.indexOf(id)
+      if (a >= 0 && b >= 0) for (const x of ids.slice(Math.min(a, b), Math.max(a, b) + 1)) on ? s.add(x) : s.delete(x)
+    } else on ? s.add(id) : s.delete(id)
+    setSel(s)
+    setLastClicked(id)
+  }
+
+  async function run(fn: () => Promise<unknown>, msg: string) {
+    try {
+      await fn()
+      toast.show(msg)
+      setModal(null)
+      setSel(new Set())
+      await load()
+    } catch (e) {
+      toast.show(errMsg(e))
+    }
+  }
+
+  const SideItem = ({ v, icon, label }: { v: View; icon: string; label: string }) => (
+    <button className={`side-item ${same(view, v) ? 'on' : ''}`} onClick={() => go(v)}>
+      <span aria-hidden="true">{icon}</span>
+      <span className="grow ellipsis">{label}</span>
+      <span className="tiny muted">{count(v)}</span>
+    </button>
+  )
 
   return (
     <>
@@ -38,37 +107,210 @@ export default function TeacherTests() {
       <main className="wide">
         <div className="between">
           <div>
-            <div className="small muted">범위와 유형을 고르면 문항이 만들어지고, 검수한 뒤 반에 배정해요.</div>
+            <div className="small muted">만든 테스트는 왼쪽 목록에 쌓여요. 체크해서 반에 배정하거나 폴더로 정리하세요.</div>
             <h1 style={{ fontSize: 26, fontWeight: 800, marginTop: 4 }}>테스트</h1>
           </div>
           <button className="btn primary" onClick={() => setCreating(true)}>{Icon.plus()} 테스트 만들기</button>
         </div>
         {err && <div className="error">{err}</div>}
-        {tests && tests.length === 0 && <div className="card empty">아직 만든 테스트가 없어요.</div>}
-        {tests && tests.length > 0 && (
-          <div className="table-wrap">
-            <table className="list">
-              <thead><tr><th>제목</th><th>반</th><th>상태</th><th>응시 기간</th><th>만든 날</th></tr></thead>
-              <tbody>
-                {tests.map((t) => {
-                  const st = testState(t)
-                  return (
-                    <tr key={t.id}>
-                      <td className="bold"><Link to={`/t/tests/${t.id}`}>{t.title}</Link></td>
-                      <td>{className(t.class_id)}</td>
-                      <td><span className={`chip ${st.cls}`}>{st.label}</span></td>
-                      <td className="muted">{t.start_at || t.end_at ? `${shortDate(t.start_at)} ~ ${shortDate(t.end_at)}` : '제한 없음'}</td>
-                      <td className="muted">{shortDate(t.created_at)}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+
+        <div className="tests-layout">
+          <aside className="tests-side card">
+            <SideItem v={{ kind: 'all' }} icon="▤" label="만든 테스트 전체" />
+            <SideItem v={{ kind: 'unassigned' }} icon="○" label="반 미배정" />
+            <div className="side-head">
+              <b className="small">내 반 ({classes.length})</b>
+            </div>
+            {classes.length === 0 && <div className="tiny muted" style={{ padding: '0 10px' }}>아직 반이 없어요.</div>}
+            {classes.map((c) => <SideItem key={c.id} v={{ kind: 'class', id: c.id }} icon="👥" label={c.name} />)}
+            <div className="side-head">
+              <b className="small">내 폴더 ({folders.length})</b>
+              <button className="btn sm" onClick={() => setModal('newFolder')}>+ 폴더</button>
+            </div>
+            {folders.length === 0 && <div className="tiny muted" style={{ padding: '0 10px' }}>폴더로 테스트를 묶어 둘 수 있어요.</div>}
+            {folders.map((f) => <SideItem key={f.id} v={{ kind: 'folder', id: f.id }} icon="📁" label={f.name} />)}
+          </aside>
+
+          <section className="stack" style={{ minWidth: 0 }}>
+            <div className="between" style={{ flexWrap: 'wrap', gap: 10 }}>
+              <div className="row" style={{ gap: 8 }}>
+                <h2 style={{ fontSize: 20, fontWeight: 800 }}>{viewTitle}</h2>
+                <span className="small muted">{shown.length}개</span>
+                {view.kind === 'folder' && (
+                  <>
+                    <button className="btn sm ghost" onClick={() => setModal({ rename: folders.find((f) => f.id === view.id)! })}>이름 바꾸기</button>
+                    <button className="btn sm ghost" style={{ color: 'var(--orange)' }} onClick={() => setModal({ delFolder: folders.find((f) => f.id === view.id)! })}>폴더 삭제</button>
+                  </>
+                )}
+                {view.kind === 'class' && <Link className="btn sm ghost" to={`/t/class/${view.id}`}>반 화면 ›</Link>}
+              </div>
+              <label className="search">
+                {Icon.search()}
+                <span style={{ position: 'absolute', left: -9999 }}>테스트 검색</span>
+                <input placeholder="테스트 이름 검색" value={q} onChange={(e) => setQ(e.target.value)} />
+              </label>
+            </div>
+
+            <div className="tests-toolbar">
+              <span className="small muted grow">{sel.size ? `${sel.size}개 선택` : '체크하면 여러 개를 한 번에 옮길 수 있어요 (Shift+클릭으로 범위 선택)'}</span>
+              <button className="btn sm" disabled={!sel.size} onClick={() => setModal('class')}>반에 추가</button>
+              <button className="btn sm" disabled={!sel.size} onClick={() => setModal('folder')}>폴더에 추가</button>
+              {view.kind === 'class' && <button className="btn sm" disabled={!sel.size} onClick={() => run(() => api.removeTestsFromClass([...sel], view.id), '이 반에서 뺐어요')}>이 반에서 빼기</button>}
+              {view.kind === 'folder' && <button className="btn sm" disabled={!sel.size} onClick={() => run(() => api.removeTestsFromFolder([...sel], view.id), '폴더에서 뺐어요')}>폴더에서 빼기</button>}
+              <button className="btn sm ghost" style={{ color: 'var(--orange)' }} disabled={!sel.size} onClick={() => setModal('delete')}>삭제</button>
+              <input
+                type="checkbox"
+                className="big-check"
+                aria-label="보이는 테스트 모두 선택"
+                checked={allOn}
+                onChange={(e) => {
+                  const s = new Set(sel)
+                  for (const t of shown) e.target.checked ? s.add(t.id) : s.delete(t.id)
+                  setSel(s)
+                }}
+              />
+            </div>
+
+            <div className="test-list card">
+              {!tests && <div className="empty">불러오는 중…</div>}
+              {tests && shown.length === 0 && <div className="empty">{tests.length === 0 ? '아직 만든 테스트가 없어요. 오른쪽 위 ‘테스트 만들기’로 시작해 보세요.' : '이 목록에 테스트가 없어요.'}</div>}
+              {shown.map((t) => {
+                const st = testState(t)
+                return (
+                  <div key={t.id} className={`test-row ${sel.has(t.id) ? 'on' : ''}`}>
+                    <span className={`chip ${st.cls}`} style={{ minWidth: 52, justifyContent: 'center' }}>{st.label}</span>
+                    <div className="grow" style={{ minWidth: 0 }}>
+                      <Link to={`/t/tests/${t.id}`} className="bold test-title">{t.title}</Link>
+                      <div className="row tiny muted" style={{ gap: 6, marginTop: 4 }}>
+                        <span>{t.q_count ?? 0}문항</span>
+                        <span>· {shortDate(t.created_at)}</span>
+                        {t.start_at || t.end_at ? <span>· {shortDate(t.start_at)} ~ {shortDate(t.end_at)}</span> : null}
+                        {(t.class_ids ?? []).map((c) => <span key={c} className="chip indigo">{className(c)}</span>)}
+                        {(t.folder_ids ?? []).map((f) => <span key={f} className="chip">📁 {folders.find((x) => x.id === f)?.name}</span>)}
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      className="big-check"
+                      aria-label={`${t.title} 선택`}
+                      checked={sel.has(t.id)}
+                      onClick={(e) => check(t.id, !sel.has(t.id), e.shiftKey)}
+                      onChange={() => {}}
+                    />
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        </div>
       </main>
+
       {creating && <CreateTestModal classes={classes} onClose={() => setCreating(false)} />}
+      {modal === 'class' && (
+        <PickModal
+          title="반에 추가"
+          note={`${selected.length}개 테스트를 고른 반 학생들에게 배정해요. 작성 중인 테스트는 배정하면서 학생에게 공개돼요.`}
+          items={classes.map((c) => ({ id: c.id, label: c.name, sub: `${selected.filter((t) => (t.class_ids ?? []).includes(c.id)).length}/${selected.length}개 이미 배정` }))}
+          multi
+          empty="먼저 반을 만들어 주세요."
+          action="배정하기"
+          onClose={() => setModal(null)}
+          onPick={(ids) => run(() => api.addTestsToClasses([...sel], ids), `${ids.length}개 반에 배정했어요`)}
+        />
+      )}
+      {modal === 'folder' && (
+        <PickModal
+          title="폴더에 추가"
+          note={`${selected.length}개 테스트를 넣을 폴더를 골라 주세요.`}
+          items={folders.map((f) => ({ id: f.id, label: f.name, sub: `${(tests ?? []).filter((t) => (t.folder_ids ?? []).includes(f.id)).length}개 들어 있음` }))}
+          empty="아직 폴더가 없어요. 아래에서 새로 만들어 넣을 수 있어요."
+          action="넣기"
+          allowNew
+          onClose={() => setModal(null)}
+          onPick={(ids, newName) =>
+            run(async () => {
+              const target = newName ? [(await api.createTestFolder(newName)).id] : ids
+              for (const f of target) await api.addTestsToFolder([...sel], f)
+            }, '폴더에 넣었어요')
+          }
+        />
+      )}
+      {modal === 'delete' && (
+        <Modal title="테스트 삭제" onClose={() => setModal(null)}>
+          <p style={{ lineHeight: 1.6 }}><b>{selected.map((t) => t.title).join(', ')}</b><br />{selected.length}개 테스트와 학생들의 응시 기록이 모두 지워지고 되돌릴 수 없어요. 문제 은행의 문제는 남아요.</p>
+          <button className="btn orange block" onClick={() => run(async () => { for (const t of selected) await api.deleteTest(t.id) }, `${selected.length}개 삭제했어요`)}>삭제하기</button>
+          <button className="btn block" onClick={() => setModal(null)}>취소</button>
+        </Modal>
+      )}
+      {modal === 'newFolder' && (
+        <NameModal title="새 폴더" initial="" onClose={() => setModal(null)} onSave={(n) => run(() => api.createTestFolder(n), '폴더를 만들었어요')} />
+      )}
+      {modal && typeof modal === 'object' && 'rename' in modal && (
+        <NameModal title="폴더 이름 바꾸기" initial={modal.rename.name} onClose={() => setModal(null)} onSave={(n) => run(() => api.renameTestFolder(modal.rename.id, n), '이름을 바꿨어요')} />
+      )}
+      {modal && typeof modal === 'object' && 'delFolder' in modal && (
+        <Modal title="폴더 삭제" onClose={() => setModal(null)}>
+          <p style={{ lineHeight: 1.6 }}><b>{modal.delFolder.name}</b> 폴더만 지워요. 안에 있던 테스트와 반 배정은 그대로 남아요.</p>
+          <button className="btn orange block" onClick={() => run(async () => { await api.deleteTestFolder(modal.delFolder.id); go({ kind: 'all' }) }, '폴더를 지웠어요')}>폴더 삭제</button>
+          <button className="btn block" onClick={() => setModal(null)}>취소</button>
+        </Modal>
+      )}
+      {toast.node}
     </>
+  )
+}
+
+function PickModal({ title, note, items, multi, empty, action, allowNew, onClose, onPick }: {
+  title: string; note: string; items: { id: string; label: string; sub?: string }[]; multi?: boolean; empty: string; action: string; allowNew?: boolean
+  onClose: () => void; onPick: (ids: string[], newName?: string) => void
+}) {
+  const [pick, setPick] = useState<string[]>([])
+  const [newName, setNewName] = useState('')
+  const [busy, setBusy] = useState(false)
+  return (
+    <Modal title={title} onClose={onClose}>
+      <p className="small" style={{ lineHeight: 1.6 }}>{note}</p>
+      {items.length === 0 && <div className="tiny muted">{empty}</div>}
+      <div className="stack" style={{ gap: 8, maxHeight: '45vh', overflow: 'auto' }}>
+        {items.map((it) => (
+          <label key={it.id} className="check card tight" style={{ cursor: 'pointer' }}>
+            <input
+              type={multi ? 'checkbox' : 'radio'}
+              name="pick"
+              checked={pick.includes(it.id)}
+              onChange={(e) => { setNewName(''); setPick(multi ? (e.target.checked ? [...pick, it.id] : pick.filter((x) => x !== it.id)) : [it.id]) }}
+            />
+            <span className="grow bold">{it.label}</span>
+            {it.sub && <span className="tiny muted">{it.sub}</span>}
+          </label>
+        ))}
+      </div>
+      {allowNew && (
+        <div className="field">
+          <label htmlFor="nf">또는 새 폴더 만들어 넣기</label>
+          <input id="nf" className="input" maxLength={40} placeholder="예: 2LC, 빈출표현 750+" value={newName} onChange={(e) => { setNewName(e.target.value); if (e.target.value) setPick([]) }} />
+        </div>
+      )}
+      <button className="btn primary block" disabled={busy || (!pick.length && !newName.trim())} onClick={() => { setBusy(true); onPick(pick, newName.trim() || undefined) }}>
+        {busy ? '처리 중…' : action}
+      </button>
+      <button className="btn block" onClick={onClose}>취소</button>
+    </Modal>
+  )
+}
+
+function NameModal({ title, initial, onClose, onSave }: { title: string; initial: string; onClose: () => void; onSave: (name: string) => void }) {
+  const [name, setName] = useState(initial)
+  return (
+    <Modal title={title} onClose={onClose}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave(name.trim()) }}>
+        <div className="field">
+          <label htmlFor="fn">폴더 이름</label>
+          <input id="fn" className="input" autoFocus maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="예: Day 테스트, 2LC" />
+        </div>
+        <button className="btn primary block" disabled={!name.trim()}>저장</button>
+      </form>
+    </Modal>
   )
 }
 

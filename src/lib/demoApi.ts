@@ -1,6 +1,6 @@
 // 체험 모드: Supabase 연결 전에도 앱을 눌러 볼 수 있도록 브라우저 안(localStorage)에 가짜 데이터를 둡니다.
 // 실제 서버와 같은 규칙(초대 코드, 승인, 퇴원 시 학습 기록 삭제 등)을 흉내 냅니다.
-import type { Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, Enrollment, Lesson, LessonExtension, LessonSummary, StudyProgressRow, VideoProgress, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, TermArchive, TermReset, Test, TimerLog, Word } from './types'
+import type { Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, Enrollment, Lesson, LessonExtension, LessonSummary, StudyProgressRow, VideoProgress, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
 import demoQuestions from '../data/demo-questions.json'
 import demoWords from '../data/demo-words.json'
 import { demoLc } from '../data/demo-lc'
@@ -35,10 +35,13 @@ interface DB {
   chatReads?: { teacher_id: string; student_id: string; user_id: string; last_read_at: string }[]
   announcements?: Omit<Announcement, 'photo_url' | 'class_name' | 'read' | 'read_count' | 'total' | 'readers'>[]
   annReads?: { announcement_id: string; student_id: string }[]
+  testClasses?: { test_id: string; class_id: string }[]
+  testFolders?: (TestFolder & { teacher_id: string })[]
+  testFolderItems?: { folder_id: string; test_id: string }[]
   session: string | null
 }
 
-const KEY = 'chalyeok-demo-v8'
+const KEY = 'chalyeok-demo-v9'
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 const uuid = () => crypto.randomUUID()
@@ -100,8 +103,7 @@ function seed(): DB {
       { student_id: 's-seojun', day: 1, mode: 'test', score: 12, total: 20, wrong_word_ids: [], wrong_count: 8, seconds: 170, created_at: daysAgo(1) },
     ],
     questions: [...(demoQuestions as Question[]), ...demoLc],
-    tests: [],
-    testQuestions: [],
+    ...demoTests(),
     attempts: [],
     ...demoStage4(),
     ...demoStage5(),
@@ -170,6 +172,24 @@ function demoStage8(): Pick<DB, 'homeworks' | 'hwSubs' | 'chat' | 'chatReads' | 
       { announcement_id: 'demo-ann-1', student_id: 's-yuna' },
       { announcement_id: 'demo-ann-2', student_id: 's-haneul' },
     ],
+  }
+}
+
+// 체험용 테스트 2개 + 폴더 하나
+function demoTests(): Pick<DB, 'tests' | 'testQuestions' | 'testClasses' | 'testFolders' | 'testFolderItems'> {
+  const qs = (demoQuestions as Question[]).map((q) => q.id)
+  const base = { teacher_id: 'demo-teacher', per_question_sec: 20, shuffle: true, start_at: null, end_at: null, max_attempts: 2, reveal: 'after_submit' as const }
+  const t1: Test = { ...base, id: 'demo-test-1', class_id: 'demo-class', title: 'Day 1 Part 5 어휘 테스트', status: 'published', created_at: daysAgo(3) }
+  const t2: Test = { ...base, id: 'demo-test-2', class_id: null, title: 'LC 미니 테스트 (Part 2·3)', status: 'draft', created_at: daysAgo(1), per_question_sec: 10 }
+  return {
+    tests: [t1, t2],
+    testQuestions: [
+      ...qs.slice(10, 20).map((q, i) => ({ test_id: t1.id, question_id: q, position: i + 1 })),
+      ...['demo-lc2-1', 'demo-lc2-2', 'demo-lc3-1', 'demo-lc3-2', 'demo-lc3-3'].map((q, i) => ({ test_id: t2.id, question_id: q, position: i + 1 })),
+    ],
+    testClasses: [{ test_id: t1.id, class_id: 'demo-class' }],
+    testFolders: [{ id: 'demo-folder-1', teacher_id: 'demo-teacher', name: 'Day 테스트', created_at: daysAgo(3) }],
+    testFolderItems: [{ folder_id: 'demo-folder-1', test_id: t1.id }],
   }
 }
 
@@ -263,6 +283,8 @@ export function resetDemo() {
 
 export function createDemoApi(): Api {
   const db = load()
+  // 예전 체험 기록: 테스트 하나에 반 하나 → 여러 반 배정으로 옮김
+  db.testClasses ??= (db.tests ?? []).filter((t) => t.class_id).map((t) => ({ test_id: t.id, class_id: t.class_id! }))
   const commit = () => save(db)
   const strip = (u: DB['users'][number]): Profile => {
     const { password: _pw, ...p } = u
@@ -274,6 +296,8 @@ export function createDemoApi(): Api {
     if (!u) throw new Error('다시 로그인해 주세요.')
     return u
   }
+  /** 테스트가 배정된 반들 (예전 기록은 class_id 하나) */
+  const testClassIds = (t: Test) => (db.testClasses ?? []).filter((x) => x.test_id === t.id).map((x) => x.class_id)
   const myClass = (id: string) => {
     const c = db.classes.find((x) => x.id === id && x.teacher_id === me().id)
     if (!c) throw new Error('내 반이 아니에요')
@@ -589,12 +613,83 @@ export function createDemoApi(): Api {
     },
 
     async listTests() {
-      return (db.tests ?? []).filter((t) => t.teacher_id === me().id).reverse()
+      return (db.tests ?? [])
+        .filter((t) => t.teacher_id === me().id)
+        .map((t) => ({
+          ...t,
+          class_ids: testClassIds(t),
+          folder_ids: (db.testFolderItems ?? []).filter((x) => x.test_id === t.id).map((x) => x.folder_id),
+          q_count: (db.testQuestions ?? []).filter((x) => x.test_id === t.id).length,
+        }))
+        .reverse()
+    },
+
+    async addTestsToClasses(testIds, classIds) {
+      await wait()
+      for (const c of classIds) myClass(c)
+      db.testClasses ??= []
+      for (const tid of testIds) {
+        const t = (db.tests ?? []).find((x) => x.id === tid && x.teacher_id === me().id)
+        if (!t) continue
+        for (const c of classIds) if (!db.testClasses.some((x) => x.test_id === tid && x.class_id === c)) db.testClasses.push({ test_id: tid, class_id: c })
+        t.status = 'published'
+        t.class_id ??= classIds[0] ?? null
+      }
+      commit()
+    },
+
+    async setTestClasses(testId, classIds) {
+      for (const c of classIds) myClass(c)
+      db.testClasses = [...(db.testClasses ?? []).filter((x) => x.test_id !== testId), ...classIds.map((c) => ({ test_id: testId, class_id: c }))]
+      const t = (db.tests ?? []).find((x) => x.id === testId)
+      if (t) t.class_id = classIds[0] ?? null
+      commit()
+    },
+
+    async removeTestsFromClass(testIds, classId) {
+      db.testClasses = (db.testClasses ?? []).filter((x) => !(testIds.includes(x.test_id) && x.class_id === classId))
+      for (const t of db.tests ?? []) if (testIds.includes(t.id)) t.class_id = db.testClasses.find((x) => x.test_id === t.id)?.class_id ?? null
+      commit()
+    },
+
+    async listTestFolders() {
+      return (db.testFolders ?? []).filter((f) => f.teacher_id === me().id).map(({ teacher_id: _t, ...f }) => (void _t, f))
+    },
+
+    async createTestFolder(name) {
+      const f = { id: uuid(), teacher_id: me().id, name: name.trim().slice(0, 40), created_at: now() }
+      db.testFolders = [...(db.testFolders ?? []), f]
+      commit()
+      return { id: f.id, name: f.name, created_at: f.created_at }
+    },
+
+    async renameTestFolder(id, name) {
+      const f = (db.testFolders ?? []).find((x) => x.id === id && x.teacher_id === me().id)
+      if (f) f.name = name.trim().slice(0, 40)
+      commit()
+    },
+
+    async deleteTestFolder(id) {
+      db.testFolders = (db.testFolders ?? []).filter((x) => x.id !== id)
+      db.testFolderItems = (db.testFolderItems ?? []).filter((x) => x.folder_id !== id)
+      commit()
+    },
+
+    async addTestsToFolder(testIds, folderId) {
+      db.testFolderItems ??= []
+      for (const t of testIds) if (!db.testFolderItems.some((x) => x.folder_id === folderId && x.test_id === t)) db.testFolderItems.push({ folder_id: folderId, test_id: t })
+      commit()
+    },
+
+    async removeTestsFromFolder(testIds, folderId) {
+      db.testFolderItems = (db.testFolderItems ?? []).filter((x) => !(x.folder_id === folderId && testIds.includes(x.test_id)))
+      commit()
     },
 
     async getTest(id) {
-      const test = (db.tests ?? []).find((t) => t.id === id)
-      if (!test) throw new Error('테스트를 찾을 수 없어요')
+      const found = (db.tests ?? []).find((t) => t.id === id)
+      if (!found) throw new Error('테스트를 찾을 수 없어요')
+      const test = { ...found, class_ids: testClassIds(found) }
       const qs = (db.testQuestions ?? [])
         .filter((x) => x.test_id === id)
         .sort((a, b) => a.position - b.position)
@@ -606,6 +701,7 @@ export function createDemoApi(): Api {
     async createTest(t, ids) {
       const test: Test = { id: uuid(), teacher_id: me().id, start_at: null, end_at: null, max_attempts: 1, reveal: 'after_submit', status: 'draft', created_at: now(), ...t }
       db.tests = [...(db.tests ?? []), test]
+      if (test.class_id) db.testClasses = [...(db.testClasses ?? []), { test_id: test.id, class_id: test.class_id }]
       commit()
       await this.setTestQuestions(test.id, ids)
       return test
@@ -613,7 +709,9 @@ export function createDemoApi(): Api {
 
     async updateTest(id, patch) {
       const t = (db.tests ?? []).find((x) => x.id === id && x.teacher_id === me().id)
-      if (t) Object.assign(t, patch)
+      const { class_ids: _c, folder_ids: _f, q_count: _q, ...rest } = patch as Partial<Test>
+      void _c; void _f; void _q
+      if (t) Object.assign(t, rest)
       commit()
     },
 
@@ -624,6 +722,8 @@ export function createDemoApi(): Api {
 
     async deleteTest(id) {
       db.tests = (db.tests ?? []).filter((x) => x.id !== id)
+      db.testClasses = (db.testClasses ?? []).filter((x) => x.test_id !== id)
+      db.testFolderItems = (db.testFolderItems ?? []).filter((x) => x.test_id !== id)
       db.testQuestions = (db.testQuestions ?? []).filter((x) => x.test_id !== id)
       db.attempts = (db.attempts ?? []).filter((x) => x.test_id !== id)
       commit()
@@ -641,7 +741,7 @@ export function createDemoApi(): Api {
     async myTests() {
       const sid = me().id
       return (db.tests ?? [])
-        .filter((t) => t.status === 'published' && db.enrollments.some((e) => e.class_id === t.class_id && e.student_id === sid && e.status === 'active'))
+        .filter((t) => t.status === 'published' && db.enrollments.some((e) => testClassIds(t).includes(e.class_id) && e.student_id === sid && e.status === 'active'))
         .reverse()
     },
 

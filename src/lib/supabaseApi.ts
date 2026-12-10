@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, ClassSeat, Lesson, LessonExtension, LessonSummary, StudyAnswer, StudyItem, StudyProgressRow, VideoProgress, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, TermArchive, TermReset, Test, TimerLog, Word } from './types'
+import type { Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, ClassSeat, Lesson, LessonExtension, LessonSummary, StudyAnswer, StudyItem, StudyProgressRow, VideoProgress, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
 import { kstDate, usernameToEmail } from './util'
 
 function friendly(message: string): string {
@@ -304,26 +304,88 @@ export function createSupabaseApi(url: string, key: string): Api {
 
     async listTests() {
       const id = await uid()
-      return check(await sb.from('tests').select('*').eq('teacher_id', id).order('created_at', { ascending: false })) as Test[]
+      const rows = check(
+        await sb.from('tests').select('*, test_classes(class_id), test_folder_items(folder_id), test_questions(count)').eq('teacher_id', id).order('created_at', { ascending: false }),
+      ) as unknown as (Test & { test_classes: { class_id: string }[] | null; test_folder_items: { folder_id: string }[] | null; test_questions: { count: number }[] | null })[]
+      return rows.map(({ test_classes, test_folder_items, test_questions, ...t }) => ({
+        ...t,
+        class_ids: test_classes ? test_classes.map((x) => x.class_id) : t.class_id ? [t.class_id] : [],
+        folder_ids: (test_folder_items ?? []).map((x) => x.folder_id),
+        q_count: test_questions?.[0]?.count ?? 0,
+      }))
     },
 
     async getTest(tid) {
-      const test = check(await sb.from('tests').select('*').eq('id', tid).single()) as Test
+      const test = check(await sb.from('tests').select('*, test_classes(class_id)').eq('id', tid).single()) as unknown as Test & { test_classes: { class_id: string }[] | null }
+      const { test_classes, ...rest } = test
       const rows = check(
         await sb.from('test_questions').select('position, question:questions(*)').eq('test_id', tid).order('position'),
       ) as unknown as { position: number; question: Question }[]
-      return { test, questions: rows.map((r) => r.question).filter(Boolean) }
+      return { test: { ...rest, class_ids: test_classes ? test_classes.map((x) => x.class_id) : rest.class_id ? [rest.class_id] : [] }, questions: rows.map((r) => r.question).filter(Boolean) }
     },
+
+    async addTestsToClasses(testIds, classIds) {
+      if (!testIds.length || !classIds.length) return
+      check(await sb.from('test_classes').upsert(testIds.flatMap((t) => classIds.map((c) => ({ test_id: t, class_id: c }))), { onConflict: 'test_id,class_id', ignoreDuplicates: true }))
+      for (const t of testIds) {
+        const cur = check(await sb.from('tests').select('class_id').eq('id', t).single()) as { class_id: string | null }
+        check(await sb.from('tests').update({ status: 'published', ...(cur.class_id ? {} : { class_id: classIds[0] }) }).eq('id', t))
+      }
+    },
+
+    async setTestClasses(testId, classIds) {
+      check(await sb.from('test_classes').delete().eq('test_id', testId))
+      if (classIds.length) check(await sb.from('test_classes').insert(classIds.map((c) => ({ test_id: testId, class_id: c }))))
+      check(await sb.from('tests').update({ class_id: classIds[0] ?? null }).eq('id', testId))
+    },
+
+    async removeTestsFromClass(testIds, classId) {
+      check(await sb.from('test_classes').delete().in('test_id', testIds).eq('class_id', classId))
+      for (const t of testIds) {
+        const left = check(await sb.from('test_classes').select('class_id').eq('test_id', t)) as { class_id: string }[]
+        check(await sb.from('tests').update({ class_id: left[0]?.class_id ?? null }).eq('id', t))
+      }
+    },
+
+    async listTestFolders() {
+      return check(await sb.from('test_folders').select('id, name, created_at').order('created_at')) as TestFolder[]
+    },
+
+    async createTestFolder(name) {
+      const id = await uid()
+      return check(await sb.from('test_folders').insert({ teacher_id: id, name: name.trim().slice(0, 40) }).select('id, name, created_at').single()) as TestFolder
+    },
+
+    async renameTestFolder(fid, name) {
+      check(await sb.from('test_folders').update({ name: name.trim().slice(0, 40) }).eq('id', fid))
+    },
+
+    async deleteTestFolder(fid) {
+      check(await sb.from('test_folders').delete().eq('id', fid))
+    },
+
+    async addTestsToFolder(testIds, folderId) {
+      if (!testIds.length) return
+      check(await sb.from('test_folder_items').upsert(testIds.map((t) => ({ folder_id: folderId, test_id: t })), { onConflict: 'folder_id,test_id', ignoreDuplicates: true }))
+    },
+
+    async removeTestsFromFolder(testIds, folderId) {
+      check(await sb.from('test_folder_items').delete().in('test_id', testIds).eq('folder_id', folderId))
+    },
+
 
     async createTest(t, questionIds) {
       const id = await uid()
       const test = check(await sb.from('tests').insert({ ...t, teacher_id: id }).select('*').single()) as Test
       await api.setTestQuestions(test.id, questionIds)
+      if (t.class_id) await sb.from('test_classes').insert({ test_id: test.id, class_id: t.class_id })
       return test
     },
 
     async updateTest(tid, patch) {
-      check(await sb.from('tests').update(patch).eq('id', tid))
+      const { class_ids: _c, folder_ids: _f, q_count: _q, ...rest } = patch as Partial<Test>
+      void _c; void _f; void _q
+      check(await sb.from('tests').update(rest).eq('id', tid))
     },
 
     async setTestQuestions(tid, questionIds) {

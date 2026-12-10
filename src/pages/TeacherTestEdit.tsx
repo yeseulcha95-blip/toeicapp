@@ -106,7 +106,7 @@ export default function TeacherTestEdit() {
             />
             <div className="row small muted">
               <span className={`chip ${st.cls}`}>{st.label}</span>
-              <span>{classes.find((c) => c.id === test.class_id)?.name ?? '반 미지정'}</span>
+              <span>{(test.class_ids ?? []).map((id) => classes.find((c) => c.id === id)?.name).filter(Boolean).join(', ') || '반 미지정'}</span>
               <span>· {qs.length}문항 (뜻 {counts.meaning} · 어휘 {counts.vocab} · 품사 {counts.pos}) · 문항당 {test.per_question_sec}초</span>
             </div>
           </div>
@@ -215,7 +215,7 @@ export default function TeacherTestEdit() {
 }
 
 function AssignPanel({ test, classes, unreviewed, count, onSaved }: { test: Test; classes: ClassRow[]; unreviewed: number; count: number; onSaved: (m: string) => void }) {
-  const [classId, setClassId] = useState(test.class_id ?? classes[0]?.id ?? '')
+  const [classIds, setClassIds] = useState<string[]>(test.class_ids ?? (test.class_id ? [test.class_id] : []))
   const [start, setStart] = useState(toLocal(test.start_at))
   const [end, setEnd] = useState(toLocal(test.end_at))
   const [max, setMax] = useState(test.max_attempts)
@@ -226,13 +226,13 @@ function AssignPanel({ test, classes, unreviewed, count, onSaved }: { test: Test
 
   async function save(publish: boolean) {
     setErr('')
-    if (publish && !classId) return setErr('배정할 반을 골라 주세요.')
+    if (publish && classIds.length === 0) return setErr('배정할 반을 하나 이상 골라 주세요.')
     if (publish && count === 0) return setErr('문항이 없어요.')
     if (start && end && new Date(start) >= new Date(end)) return setErr('마감이 시작보다 뒤여야 해요.')
     if (reveal === 'after_end' && !end) return setErr('"마감 후 공개"를 쓰려면 마감 시각을 정해 주세요.')
     try {
+      await api.setTestClasses(test.id, classIds)
       await api.updateTest(test.id, {
-        class_id: classId || null,
         start_at: fromLocal(start),
         end_at: fromLocal(end),
         max_attempts: max,
@@ -250,11 +250,18 @@ function AssignPanel({ test, classes, unreviewed, count, onSaved }: { test: Test
   return (
     <div className="card stack" style={{ maxWidth: 640 }}>
       <div className="field">
-        <label htmlFor="ac">대상 반</label>
-        <select id="ac" className="input" value={classId} onChange={(e) => setClassId(e.target.value)}>
-          <option value="">선택</option>
-          {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+        <label>대상 반 (여러 반 고를 수 있어요)</label>
+        <div className="row" style={{ gap: 8 }}>
+          {classes.length === 0 && <span className="small muted">먼저 반을 만들어 주세요.</span>}
+          {classes.map((c) => {
+            const on = classIds.includes(c.id)
+            return (
+              <button key={c.id} type="button" className={`btn sm ${on ? 'primary' : ''}`} aria-pressed={on} onClick={() => setClassIds(on ? classIds.filter((x) => x !== c.id) : [...classIds, c.id])}>
+                {on ? '✓ ' : ''}{c.name}
+              </button>
+            )
+          })}
+        </div>
       </div>
       <div className="row">
         <div className="field grow"><label htmlFor="as">응시 시작 (비우면 바로)</label><input id="as" className="input" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} /></div>
@@ -288,7 +295,8 @@ function AssignPanel({ test, classes, unreviewed, count, onSaved }: { test: Test
 }
 
 function Results({ test, qs, attempts, enrolls, words }: { test: Test; qs: Question[]; attempts: Attempt[]; enrolls: Enrollment[]; words: Map<number, Word> }) {
-  const students = enrolls.filter((e) => e.class_id === test.class_id && e.status === 'active')
+  const cls = test.class_ids ?? (test.class_id ? [test.class_id] : [])
+  const students = [...new Map(enrolls.filter((e) => cls.includes(e.class_id) && e.status === 'active').map((e) => [e.student_id, e])).values()]
   const byStudent = new Map<string, Attempt[]>()
   for (const a of attempts) byStudent.set(a.student_id, [...(byStudent.get(a.student_id) ?? []), a])
   const latest = [...byStudent.values()].map((list) => list[list.length - 1])

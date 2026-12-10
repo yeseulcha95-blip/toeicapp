@@ -134,6 +134,18 @@ export interface Test {
   reveal: 'after_submit' | 'after_end' | 'never'
   status: 'draft' | 'published'
   created_at: string
+  /** 배정된 반들 (선생님 목록에서만) */
+  class_ids?: string[]
+  /** 들어 있는 폴더들 (선생님 목록에서만) */
+  folder_ids?: string[]
+  /** 문항 수 (선생님 목록에서만) */
+  q_count?: number
+}
+
+export interface TestFolder {
+  id: string
+  name: string
+  created_at: string
 }
 
 export interface Attempt {
@@ -465,6 +477,17 @@ export interface Api {
   updateTest(id: string, patch: Partial<Omit<Test, 'id' | 'teacher_id' | 'created_at'>>): Promise<void>
   setTestQuestions(id: string, questionIds: string[]): Promise<void>
   deleteTest(id: string): Promise<void>
+  /** 테스트를 반에 배정 (여러 개 → 여러 반). 작성 중이면 배정하면서 공개해요 */
+  addTestsToClasses(testIds: string[], classIds: string[]): Promise<void>
+  /** 이 테스트를 배정할 반을 통째로 정하기 */
+  setTestClasses(testId: string, classIds: string[]): Promise<void>
+  removeTestsFromClass(testIds: string[], classId: string): Promise<void>
+  listTestFolders(): Promise<TestFolder[]>
+  createTestFolder(name: string): Promise<TestFolder>
+  renameTestFolder(id: string, name: string): Promise<void>
+  deleteTestFolder(id: string): Promise<void>
+  addTestsToFolder(testIds: string[], folderId: string): Promise<void>
+  removeTestsFromFolder(testIds: string[], folderId: string): Promise<void>
   testAttempts(testId: string): Promise<Attempt[]>
 
   // 3단계: 학생
