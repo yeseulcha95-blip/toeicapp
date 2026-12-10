@@ -312,7 +312,7 @@ a.chip { text-decoration: none; }
 
 /* ---------- 8단계: 숙제 인증 · 1:1 채팅 · 반 공지 ---------- */
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--orange); color: #fff; font-size: 11px; font-weight: 800; line-height: 1; flex: none; }
+.badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #f2453d; color: #fff; font-size: 11px; font-weight: 800; line-height: 1; flex: none; }
 .avatar { width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--indigo-soft); color: var(--navy); font-weight: 800; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; }
 .avatar.lg { width: 44px; height: 44px; font-size: 17px; }
 .avatar.ghost { background: none; }
@@ -324,7 +324,7 @@ a.chip { text-decoration: none; }
 .quick.three a { gap: 2px; padding: 12px; }
 .quick.three a.alert { border-color: var(--orange); }
 .q-ico { position: relative; display: inline-flex; width: 32px; height: 32px; border-radius: 10px; align-items: center; justify-content: center; background: var(--indigo-soft); color: var(--navy); margin-bottom: 4px; }
-.q-ico .badge { position: absolute; top: -6px; right: -10px; }
+.q-ico .badge { position: absolute; top: -6px; right: -10px; box-shadow: 0 0 0 2px #fff; }
 .notice-banner { display: flex; align-items: center; gap: 10px; color: var(--ink); border-color: var(--orange); background: var(--orange-soft); }
 .notice-ico { width: 30px; height: 30px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #fff; color: var(--orange); }
 

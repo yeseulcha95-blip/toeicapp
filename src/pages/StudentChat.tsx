@@ -59,10 +59,10 @@ export default function StudentChat() {
       </div>
       <div className="chat-tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'chat'} className={tab === 'chat' ? 'on' : ''} onClick={() => nav('/s/chat')}>
-          {Icon.chat(16)} 선생님 채팅{chatUnread > 0 && <span className="badge">{chatUnread}</span>}
+          {Icon.chat(16)} 선생님 채팅{chatUnread > 0 && <span className="badge">{chatUnread > 99 ? '99+' : chatUnread}</span>}
         </button>
         <button role="tab" aria-selected={tab === 'notices'} className={tab === 'notices' ? 'on' : ''} onClick={() => nav('/s/chat/notices')}>
-          {Icon.megaphone(16)} 반 공지{newNotices > 0 && <span className="badge">{newNotices}</span>}
+          {Icon.megaphone(16)} 반 공지{newNotices > 0 && <span className="badge">{newNotices > 99 ? '99+' : newNotices}</span>}
         </button>
       </div>
 

@@ -52,7 +52,7 @@ export default function TeacherChat() {
           <div className="stack" style={{ gap: 8, padding: '14px 14px 10px' }}>
             <div className="between">
               <h1 style={{ fontSize: 20, fontWeight: 800 }}>채팅 · 공지</h1>
-              {totalUnread > 0 && <span className="chip orange">안 읽음 {totalUnread}</span>}
+              {totalUnread > 0 && <span className="badge" aria-label={`안 읽은 메시지 ${totalUnread}개`}>{totalUnread > 99 ? '99+' : totalUnread}</span>}
             </div>
             <div className="search" style={{ minWidth: 0 }}>
               {Icon.search()}
