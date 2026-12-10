@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { useSession } from '../lib/session'
-import type { Homework, HomeworkSubmission, MyHomework } from '../lib/types'
+import type { Homework, HomeworkAnswer, HomeworkSubmission, MyHomework } from '../lib/types'
+import { AnswerKeyView } from '../components/AnswerKey'
 import { BackButton, Icon, Modal, useToast } from '../components/ui'
 import { PhotoStrip, PhotoViewer } from '../components/PhotoViewer'
 import { Linkify } from './StudentLessons'
@@ -104,6 +105,11 @@ export default function StudentHomework() {
                   <span className={`tiny ${!isDone(h) && (due.late || due.soon) ? '' : 'muted'}`} style={{ color: !isDone(h) && due.late ? '#c62828' : !isDone(h) && due.soon ? 'var(--orange)' : undefined }}>
                     {h.class_name} · {due.text}
                   </span>
+                  {h.has_answer && (
+                    <span className={`tiny hw-answer-tag ${isDone(h) || h.submission ? 'open' : ''}`}>
+                      {h.submission ? <>{Icon.unlock(12)} 답지 열림</> : <>{Icon.lock(12)} 인증하면 답지가 열려요</>}
+                    </span>
+                  )}
                 </span>
                 <HwBadge sub={h.submission} due_at={h.due_at} />
               </button>
@@ -177,7 +183,7 @@ function HomeworkSheet({ hw, onClose, onDone, preview }: { hw: MyHomework; onClo
         <div className="hw-celebrate" role="status">
           <span className="hw-check big on">{Icon.check(30)}</span>
           <b>숙제 완료!</b>
-          <span className="small muted">인증 사진을 선생님께 보냈어요.</span>
+          <span className="small muted">인증 사진을 선생님께 보냈어요.{hw.has_answer && ' 아래 답지로 채점해 보세요.'}</span>
         </div>
       )}
 
@@ -202,6 +208,8 @@ function HomeworkSheet({ hw, onClose, onDone, preview }: { hw: MyHomework; onClo
           {sub.status !== 'checked' && <button className="btn block" onClick={() => setEditing(true)}>사진 다시 올리기</button>}
         </div>
       )}
+
+      {hw.has_answer && <AnswerSection hwId={hw.id} unlocked={!!sub} />}
 
       {editing && (
         <div className="stack" style={{ gap: 10 }}>
@@ -228,5 +236,46 @@ function HomeworkSheet({ hw, onClose, onDone, preview }: { hw: MyHomework; onClo
       {viewer && <PhotoViewer urls={viewer.urls} start={viewer.i} onClose={() => setViewer(null)} />}
       {toast.node}
     </Modal>
+  )
+}
+
+/** 답지: 인증하기 전에는 잠겨 있고, 인증하면 바로 열려요 */
+function AnswerSection({ hwId, unlocked }: { hwId: string; unlocked: boolean }) {
+  const [answer, setAnswer] = useState<HomeworkAnswer | null>(null)
+  const [err, setErr] = useState('')
+  const box = useRef<HTMLDivElement>(null)
+  const wasLocked = useRef(!unlocked)
+  useEffect(() => {
+    if (!unlocked) return
+    api.getHomeworkAnswer(hwId).then((a) => {
+      setAnswer(a)
+      // 방금 인증해서 열렸으면 답지로 내려 주기
+      if (wasLocked.current) setTimeout(() => box.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 600)
+      wasLocked.current = false
+    }).catch((e) => setErr(errMsg(e)))
+  }, [hwId, unlocked])
+
+  if (!unlocked) {
+    return (
+      <div className="answer-locked">
+        <span className="answer-lock-ico">{Icon.lock(20)}</span>
+        <span className="grow">
+          <b className="small" style={{ display: 'block' }}>답지가 잠겨 있어요</b>
+          <span className="tiny muted">숙제 사진으로 인증하면 바로 열려요.</span>
+        </span>
+      </div>
+    )
+  }
+  return (
+    <div ref={box} className="stack answer-open" style={{ gap: 8 }}>
+      <div className="row" style={{ gap: 6 }}>
+        <span className="answer-lock-ico on">{Icon.unlock(16)}</span>
+        <b>답지</b>
+        <span className="tiny muted">인증해서 열렸어요</span>
+      </div>
+      {err && <div className="error">{err}</div>}
+      {!answer && !err && <div className="small muted">답지 불러오는 중…</div>}
+      {answer && <AnswerKeyView answer={answer} />}
+    </div>
   )
 }

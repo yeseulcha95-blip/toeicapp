@@ -543,3 +543,23 @@ body.dnd-active, body.dnd-active * { cursor: grabbing !important; user-select: n
 .notice-cols { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 14px; align-items: start; }
 .notice-cols > .card:first-child { position: sticky; top: 0; }
 @media (max-width: 1000px) { .notice-cols { grid-template-columns: 1fr; } .notice-cols > .card:first-child { position: static; } }
+
+/* 15단계: 숙제 답지 */
+.answer-key { display: flex; flex-direction: column; gap: 8px; }
+.answer-imgs { display: flex; flex-direction: column; gap: 8px; }
+.answer-imgs button { padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; cursor: zoom-in; display: block; }
+.answer-imgs img { display: block; width: 100%; max-height: 420px; object-fit: contain; background: #fff; }
+.answer-file { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font: inherit; text-align: left; color: var(--ink); cursor: pointer; min-width: 0; }
+div.answer-file { cursor: default; }
+.answer-file-ico { width: 32px; height: 32px; border-radius: 8px; background: var(--indigo-soft); color: var(--indigo); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.answer-file-thumb { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; flex: none; border: 1px solid var(--line); }
+.answer-text { padding: 10px 12px; border-radius: 12px; background: var(--bg); font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
+.answer-locked { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; border: 1.5px dashed var(--line); background: var(--bg); }
+.answer-lock-ico { width: 36px; height: 36px; border-radius: 50%; background: #eceef4; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.answer-lock-ico.on { width: 26px; height: 26px; background: #e5f4e4; color: var(--ok); }
+.answer-open { padding-top: 4px; }
+.hw-answer-tag { display: flex; align-items: center; gap: 3px; margin-top: 3px; color: var(--muted); }
+.hw-answer-tag.open { color: var(--ok); font-weight: 700; }
+.answer-card summary { list-style: none; cursor: pointer; }
+.answer-card summary::-webkit-details-marker { display: none; }
+.answer-card[open] summary { margin-bottom: 10px; }

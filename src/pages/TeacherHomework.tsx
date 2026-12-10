@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
-import type { ClassRow, Homework, HomeworkSubmission, HomeworkSummary, HwStatus, Profile } from '../lib/types'
+import type { AnswerFile, HomeworkAnswer, ClassRow, Homework, HomeworkSubmission, HomeworkSummary, HwStatus, Profile } from '../lib/types'
 import { TeacherHeader } from './TeacherHome'
 import { fromLocal, toLocal } from './TeacherTestEdit'
 import { Bar, Icon, Modal, useToast } from '../components/ui'
 import { PhotoStrip, PhotoViewer } from '../components/PhotoViewer'
 import { Linkify } from './StudentLessons'
 import { HwBadge, hwDue } from './StudentHomework'
+import { AnswerKeyEditor, AnswerKeyView } from '../components/AnswerKey'
 import { errMsg, classLabel } from '../lib/util'
 
 /** 오늘 밤 10시 (한국 시간) → 마감 기본값 */
@@ -41,7 +42,7 @@ export default function TeacherHomework() {
         <div className="between" style={{ alignItems: 'flex-end' }}>
           <div>
             <h1 style={{ fontSize: 26, fontWeight: 800 }}>숙제 인증</h1>
-            <div className="small muted">숙제를 내면 학생이 사진으로 인증해요. 인증하면 학생 화면에 ‘완료’가 떠요.</div>
+            <div className="small muted">숙제를 내면 학생이 사진으로 인증해요. 인증하면 학생 화면에 ‘완료’가 뜨고, 답지를 올려 두었다면 바로 열려요.</div>
           </div>
           <button className="btn primary" onClick={() => setCreating(true)} disabled={classes.length === 0}>{Icon.plus()} 숙제 내기</button>
         </div>
@@ -57,7 +58,7 @@ export default function TeacherHomework() {
                   const waiting = h.submitted - h.checked - h.redo
                   return (
                     <tr key={h.id} style={{ cursor: 'pointer' }} onClick={() => nav(`/t/homework/${h.id}`)}>
-                      <td className="bold"><Link to={`/t/homework/${h.id}`}>{h.title}</Link></td>
+                      <td className="bold"><Link to={`/t/homework/${h.id}`}>{h.title}</Link>{h.has_answer && <span className="chip indigo" style={{ marginLeft: 6, fontSize: 11, padding: '1px 7px' }}>답지</span>}</td>
                       <td className="muted">{classLabel(classes.find((c) => c.id === h.class_id), h.class_name)}</td>
                       <td className={due.late ? 'muted' : ''}>{due.text}</td>
                       <td>
@@ -81,13 +82,26 @@ export default function TeacherHomework() {
 }
 
 /** 숙제 내기 / 고치기 */
-function HomeworkForm({ classes, initial, onClose, onDone }: { classes: ClassRow[]; initial?: Homework; onClose: () => void; onDone: (ids: string[]) => void }) {
+function HomeworkForm({ classes, initial, openAnswer, onClose, onDone }: { classes: ClassRow[]; initial?: Homework; openAnswer?: boolean; onClose: () => void; onDone: (ids: string[]) => void }) {
   const [cls, setCls] = useState<Set<string>>(new Set(initial ? [initial.class_id] : classes[0] ? [classes[0].id] : []))
   const [title, setTitle] = useState(initial?.title ?? '')
   const [body, setBody] = useState(initial?.body ?? '')
   const [due, setDue] = useState(initial ? toLocal(initial.due_at) : defaultDue())
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const [files, setFiles] = useState<AnswerFile[]>([])
+  const [answerText, setAnswerText] = useState('')
+  const [answerOpen, setAnswerOpen] = useState(!!initial?.has_answer || !!openAnswer)
+
+  // 고칠 때는 올려 둔 답지 불러오기
+  useEffect(() => {
+    if (!initial?.has_answer) return
+    api.getHomeworkAnswer(initial.id).then((a) => {
+      if (!a) return
+      setFiles(a.files)
+      setAnswerText(a.answer_text)
+    }).catch((e) => setErr(errMsg(e)))
+  }, [initial])
 
   async function go() {
     if (!title.trim()) return setErr('제목을 입력해 주세요.')
@@ -97,10 +111,15 @@ function HomeworkForm({ classes, initial, onClose, onDone }: { classes: ClassRow
     try {
       if (initial) {
         await api.updateHomework(initial.id, { title: title.trim().slice(0, 80), body: body.trim(), due_at: fromLocal(due) })
+        if (initial.has_answer || (answerOpen && (files.length || answerText.trim()))) await api.saveHomeworkAnswer(initial.id, answerOpen ? files : [], answerOpen ? answerText : '')
         onDone([initial.id])
       } else {
         const ids: string[] = []
-        for (const c of cls) ids.push((await api.createHomework({ class_id: c, title: title.trim().slice(0, 80), body: body.trim(), due_at: fromLocal(due) })).id)
+        for (const c of cls) {
+          const id = (await api.createHomework({ class_id: c, title: title.trim().slice(0, 80), body: body.trim(), due_at: fromLocal(due) })).id
+          if (answerOpen && (files.length || answerText.trim())) await api.saveHomeworkAnswer(id, files, answerText)
+          ids.push(id)
+        }
         onDone(ids)
       }
     } catch (e) {
@@ -131,6 +150,14 @@ function HomeworkForm({ classes, initial, onClose, onDone }: { classes: ClassRow
         <input id="hd" type="datetime-local" className="input" value={due} onChange={(e) => setDue(e.target.value)} />
         <span className="hint">마감이 지나도 인증할 수 있고, ‘마감 뒤 제출’로 표시돼요.</span>
       </div>
+      <div className="field">
+        <label className="row" style={{ gap: 6, cursor: 'pointer' }}>
+          <input type="checkbox" checked={answerOpen} onChange={(e) => setAnswerOpen(e.target.checked)} />
+          답지 올리기 (선택)
+        </label>
+        <span className="hint">학생이 인증 사진을 올리면 그 학생에게만 답지가 자동으로 열려요. 인증 전에는 잠겨 있어요.</span>
+        {answerOpen && <AnswerKeyEditor files={files} text={answerText} onFiles={setFiles} onText={setAnswerText} onError={setErr} />}
+      </div>
       {err && <div className="error">{err}</div>}
       <button className="btn primary block" disabled={busy} onClick={go}>{busy ? '저장 중…' : initial ? '저장' : cls.size > 1 ? `${cls.size}개 반에 숙제 내기` : '숙제 내기'}</button>
     </Modal>
@@ -150,14 +177,16 @@ export function TeacherHomeworkDetail() {
   const [classes, setClasses] = useState<ClassRow[]>([])
   const [err, setErr] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState<false | 'form' | 'answer'>(false)
   const [delAsk, setDelAsk] = useState(false)
   const [viewer, setViewer] = useState<{ urls: string[]; i: number } | null>(null)
   const [redo, setRedo] = useState<HomeworkSubmission | null>(null)
+  const [answer, setAnswer] = useState<HomeworkAnswer | null>(null)
 
   const load = useCallback(async () => {
     try {
       const [g, c] = await Promise.all([api.getHomework(id), api.listClasses()])
+      setAnswer(g.homework.has_answer ? await api.getHomeworkAnswer(id) : null)
       setHw(g.homework)
       setSubs(g.submissions)
       setStudents(g.students)
@@ -213,11 +242,25 @@ export function TeacherHomeworkDetail() {
             <div className="small muted">{cname} · {due.text}</div>
           </div>
           <div className="row">
-            <button className="btn sm" onClick={() => setEditing(true)}>고치기</button>
+            <button className="btn sm" onClick={() => setEditing('form')}>고치기</button>
             <button className="btn sm danger" onClick={() => setDelAsk(true)}>삭제</button>
           </div>
         </div>
         {hw.body && <div className="card tight"><Linkify text={hw.body} /></div>}
+        {answer ? (
+          <details className="card tight answer-card">
+            <summary className="between">
+              <span className="row" style={{ gap: 6 }}>{Icon.unlock(16)} <b>답지</b><span className="small muted">학생이 인증하면 자동으로 열려요</span></span>
+              <span className="small" style={{ color: 'var(--indigo)' }}>보기</span>
+            </summary>
+            <AnswerKeyView answer={answer} />
+          </details>
+        ) : (
+          <div className="card tight between small">
+            <span className="row muted" style={{ gap: 6 }}>{Icon.lock(16)} 답지가 없어요. 올려 두면 학생이 인증한 뒤 바로 볼 수 있어요.</span>
+            <button className="btn sm" onClick={() => setEditing('answer')}>답지 올리기</button>
+          </div>
+        )}
         <div className="card tight stack" style={{ gap: 8 }}>
           <div className="between"><b>완료 {done} / {counts.all}명</b><span className="small muted">확인 대기 {counts.waiting} · 다시 제출 {counts.redo} · 미제출 {counts.missing}</span></div>
           <Bar value={counts.all ? (done / counts.all) * 100 : 0} color="var(--ok)" />
@@ -267,7 +310,7 @@ export function TeacherHomeworkDetail() {
           ))}
         </div>
       </main>
-      {editing && <HomeworkForm classes={classes} initial={hw} onClose={() => setEditing(false)} onDone={() => { setEditing(false); load() }} />}
+      {editing && <HomeworkForm classes={classes} initial={hw} openAnswer={editing === 'answer'} onClose={() => setEditing(false)} onDone={() => { setEditing(false); load() }} />}
       {delAsk && (
         <Modal title="숙제 삭제" onClose={() => setDelAsk(false)}>
           <p className="small" style={{ lineHeight: 1.6 }}>‘{hw.title}’ 숙제와 학생들의 인증 기록 {subs.length}개를 지워요. 되돌릴 수 없어요.</p>

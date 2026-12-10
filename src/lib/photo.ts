@@ -4,11 +4,12 @@ import { api } from './api'
  * 휴대폰 사진(보통 3~8MB)을 올리기 전에 줄여요. 긴 쪽 1600px, JPEG 80% → 보통 0.2~0.5MB.
  * 체험 모드는 기기 저장 공간이 작아서 더 작게 줄여요.
  */
-export async function shrinkPhoto(file: File): Promise<Blob> {
+export async function shrinkPhoto(file: File, sharp = false): Promise<Blob> {
   if (!file.type.startsWith('image/')) throw new Error('사진 파일만 올릴 수 있어요')
   const demo = api.mode === 'demo'
-  const max = demo ? 900 : 1600
-  const quality = demo ? 0.6 : 0.8
+  // 답지는 글씨가 읽혀야 해서 조금 더 크게
+  const max = demo ? (sharp ? 1100 : 900) : sharp ? 2200 : 1600
+  const quality = demo ? (sharp ? 0.7 : 0.6) : sharp ? 0.85 : 0.8
   if (file.type === 'image/gif' && !demo) return file // 움직이는 사진은 그대로
   let bmp: ImageBitmap | HTMLImageElement
   try {
