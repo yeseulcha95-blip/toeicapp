@@ -192,7 +192,7 @@ export default function StudentCalendar() {
           <span className="row" style={{ gap: 4 }}>
             {daySet.has(sel) && <span className="chip orange">수업 날</span>}
             {attSet.has(sel) ? <span className="chip app-chip">앱 출석</span> : <span className="chip">앱 미출석</span>}
-            {cattSet.has(sel) && <span className="chip red-solid">수업 출석</span>}
+            {cattSet.has(sel) && <span className="chip catt-solid">수업 출석</span>}
           </span>
         </div>
         <div className="small muted" style={{ lineHeight: 1.6 }}>

@@ -483,15 +483,19 @@ a.chip { text-decoration: none; }
 .class-card.dragging .drag-handle { cursor: grabbing; }
 
 /* 출석: 앱 출석(파랑) · 수업 출석(빨강) · 수업 있는 날(바탕색) */
-:root { --att-app: #2f6fed; --att-class: #e53935; --class-day: #ffedd5; }
-.btn.red { background: var(--att-class); border-color: var(--att-class); color: #fff; }
-.chip.red-solid { background: var(--att-class); border-color: transparent; color: #fff; font-size: 13px; padding: 5px 10px; }
+:root { --att-app: #2f6fed; --att-class: #283593; --class-day: #e9effd; }
+/* 수업 출석: 남색(앱 출석은 밝은 파랑 동그라미, 수업 출석은 남색 테두리 동그라미) */
+.btn.catt:disabled.off { background: #e3e5eb; border-color: #e3e5eb; color: #8a8f9c; opacity: 1; cursor: not-allowed; }
+.class-att.off { border-left-color: #c9cdd8; background: #f7f8fa; }
+.class-att.off .bold { color: var(--muted); }
+.btn.catt { background: var(--att-class); border-color: var(--att-class); color: #fff; }
+.chip.catt-solid { background: var(--att-class); border-color: transparent; color: #fff; font-size: 13px; padding: 5px 10px; }
 .attend-card .streak-num { color: var(--att-app); }
 .attend-card .streak-fire { font-size: 30px; }
 .class-att { border-left: 4px solid var(--att-class); }
 .cal-day.att .n { background: var(--att-app); color: #fff; }
 .cal-day.catt .n { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--att-class); }
-.cal-day.catt:not(.att) .n { background: var(--att-class); color: #fff; box-shadow: none; }
+.cal-day.catt:not(.att) .n { background: #fff; color: var(--att-class); font-weight: 800; box-shadow: 0 0 0 2px var(--att-class); }
 .cal-day.cday { background: var(--class-day); }
 .cal-day.today .n { box-shadow: none; text-decoration: underline; text-underline-offset: 3px; }
 .cal-day.today.catt .n { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--att-class); }
@@ -499,8 +503,8 @@ a.chip { text-decoration: none; }
 .cal-day.sel { border-color: var(--indigo); border-style: solid; background: var(--indigo-soft); }
 .cal-day.sel.cday { background: var(--class-day); }
 .legend.app { background: var(--att-app); }
-.legend.cls { background: var(--att-class); }
-.legend.day { border-radius: 3px; background: var(--class-day); border: 1px solid #fbd5a5; }
+.legend.cls { background: #fff; box-shadow: inset 0 0 0 2px var(--att-class); }
+.legend.day { border-radius: 3px; background: var(--class-day); border: 1px solid #c7d5f5; }
 .chip.app-chip { background: var(--att-app); border-color: transparent; color: #fff; }
 .att-dot.on { background: var(--att-app); }
 .att-dot.cls { box-shadow: 0 0 0 2px var(--att-class); }

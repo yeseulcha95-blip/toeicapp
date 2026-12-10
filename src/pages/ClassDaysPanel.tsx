@@ -145,7 +145,7 @@ export default function ClassDaysPanel({ cls, active, toast }: { cls: ClassRow; 
           <b>{selLabel} 수업 출석</b>
           <span className="small muted">{count(sel)}/{active.length}명</span>
         </div>
-        {!daySet.has(sel) && days.length > 0 && <div className="tiny muted">이 날은 수업 날이 아니라 학생 화면에 수업 출석 버튼이 안 떠요.</div>}
+        {!daySet.has(sel) && days.length > 0 && <div className="tiny muted">이 날은 수업 날이 아니라 학생 화면에 수업 출석 버튼이 회색(누를 수 없음)으로 떠요.</div>}
         {days.length === 0 && <div className="tiny muted">수업 날짜를 아직 안 정하면 학생은 아무 날이나 수업 출석을 누를 수 있어요.</div>}
         {active.length === 0 && <div className="empty">재원생이 없어요.</div>}
         {active.map((e) => {
@@ -157,7 +157,7 @@ export default function ClassDaysPanel({ cls, active, toast }: { cls: ClassRow; 
                 <b>{e.student?.name}</b>
                 <span className="tiny muted"> · {mm}월 {monthN}/{monthDays}회</span>
               </span>
-              {a ? <span className="chip red-solid">{a.by_teacher ? '출석 (선생님 체크)' : '출석'}</span> : <span className="chip">{sel <= today ? '결석' : '-'}</span>}
+              {a ? <span className="chip catt-solid">{a.by_teacher ? '출석 (선생님 체크)' : '출석'}</span> : <span className="chip">{sel <= today ? '결석' : '-'}</span>}
               <button className="btn sm ghost" onClick={() => mark(e.student_id, !a)}>{a ? '취소' : '출석 체크'}</button>
             </div>
           )

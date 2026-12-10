@@ -154,7 +154,6 @@ export default function StudentHome() {
     const isDay = days.some((d) => d.date === todayKst)
     return { e, open: isDay || days.length === 0, isDay, done: catt.some((a) => a.class_id === e.class_id && a.date === todayKst) }
   })
-  const classOpen = classToday.filter((c) => c.open)
 
   async function classCheckIn(cid: string) {
     if (isTeacher) return setErr('미리보기에서는 출석이 기록되지 않아요. 학생은 수업에 와서 이 버튼을 눌러요.')
@@ -244,16 +243,16 @@ export default function StudentHome() {
                 </div>
                 <span className="streak-fire" aria-hidden="true">🔥</span>
               </div>
-              {(isTeacher ? [{ e: { id: 'p', class_id: 'p', class: { name: '' } } as unknown as Enrollment, open: true, isDay: true, done: false }] : classOpen).map(({ e, isDay, done }) => (
-                <div key={e.id} className="card tight between class-att">
+              {(isTeacher ? [{ e: { id: 'p', class_id: 'p', class: { name: '' } } as unknown as Enrollment, open: true, isDay: true, done: false }] : classToday).map(({ e, open, isDay, done }) => (
+                <div key={e.id} className={`card tight between class-att ${open || done ? '' : 'off'}`}>
                   <div>
-                    <div className="tiny muted">{isDay ? '오늘은 수업 날이에요' : '수업에 오면 눌러 주세요'}</div>
+                    <div className="tiny muted">{done ? '오늘 수업에 왔어요' : !open ? '오늘은 수업이 없는 날이에요' : isDay ? '오늘은 수업 날이에요' : '수업에 오면 눌러 주세요'}</div>
                     <div className="bold">수업 출석{active.length > 1 && e.class?.name ? ` · ${e.class.name}` : ''}</div>
                   </div>
                   {done ? (
-                    <span className="chip red-solid">수업 출석 완료</span>
+                    <span className="chip catt-solid">수업 출석 완료</span>
                   ) : (
-                    <button className="btn red" onClick={() => classCheckIn(e.class_id)} disabled={checking === e.class_id}>수업 출석</button>
+                    <button className={`btn catt ${open ? '' : 'off'}`} onClick={() => classCheckIn(e.class_id)} disabled={!open || checking === e.class_id}>수업 출석</button>
                   )}
                 </div>
               ))}
