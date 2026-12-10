@@ -1,6 +1,6 @@
 // 체험 모드: Supabase 연결 전에도 앱을 눌러 볼 수 있도록 브라우저 안(localStorage)에 가짜 데이터를 둡니다.
 // 실제 서버와 같은 규칙(초대 코드, 승인, 퇴원 시 학습 기록 삭제 등)을 흉내 냅니다.
-import type { Api, Attempt, ClassRow, Enrollment, Lesson, LessonExtension, LessonSummary, StudyProgressRow, VideoProgress, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, TermArchive, TermReset, Test, TimerLog, Word } from './types'
+import type { Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, Enrollment, Lesson, LessonExtension, LessonSummary, StudyProgressRow, VideoProgress, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, TermArchive, TermReset, Test, TimerLog, Word } from './types'
 import demoQuestions from '../data/demo-questions.json'
 import demoWords from '../data/demo-words.json'
 import { demoLc } from '../data/demo-lc'
@@ -29,6 +29,12 @@ interface DB {
   study?: StudyProgressRow[]
   termResets?: (TermReset & { teacher_id: string })[]
   termArchives?: (Omit<TermArchive, 'label' | 'created_at' | 'restored_at'> & { data: DB['progress'] })[]
+  homeworks?: Homework[]
+  hwSubs?: Omit<HomeworkSubmission, 'photo_urls' | 'student'>[]
+  chat?: Omit<ChatMessage, 'photo_url'>[]
+  chatReads?: { teacher_id: string; student_id: string; user_id: string; last_read_at: string }[]
+  announcements?: Omit<Announcement, 'photo_url' | 'class_name' | 'read' | 'read_count' | 'total' | 'readers'>[]
+  annReads?: { announcement_id: string; student_id: string }[]
   session: string | null
 }
 
@@ -99,7 +105,71 @@ function seed(): DB {
     attempts: [],
     ...demoStage4(),
     ...demoStage5(),
+    ...demoStage8(),
     session: null,
+  }
+}
+
+// 체험용 숙제 사진: 공책에 단어를 쓴 모양의 그림 (실제 사진 대신)
+function notePhoto(lines: string[], tint = '#fffdf5') {
+  const rows = lines.map((t, i) => `<text x="36" y="${96 + i * 44}" font-size="26" font-family="'Noto Sans KR',sans-serif" fill="#2b3350">${t}</text>`).join('')
+  const rules = Array.from({ length: 12 }, (_, i) => `<line x1="20" x2="580" y1="${104 + i * 44}" y2="${104 + i * 44}" stroke="#c9d3ee" stroke-width="1.5"/>`).join('')
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="640" viewBox="0 0 600 640"><rect width="600" height="640" fill="${tint}"/><line x1="24" x2="24" y1="0" y2="640" stroke="#f1a7a0" stroke-width="2"/>${rules}${rows}</svg>`
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
+
+// 8단계 체험용: 숙제 2개(하나는 인증 몇 명), 선생님-학생 대화, 반 공지
+function demoStage8(): Pick<DB, 'homeworks' | 'hwSubs' | 'chat' | 'chatReads' | 'announcements' | 'annReads'> {
+  const T = 'demo-teacher'
+  const hw1: Homework = {
+    id: 'demo-hw-1', class_id: 'demo-class', teacher_id: T, title: 'Day 1 단어 3번씩 쓰기',
+    body: 'Day 1 단어를 공책에 3번씩 쓰고 사진으로 인증하세요.\n뜻도 옆에 같이 적어 주세요.',
+    due_at: new Date(Date.now() + 1 * 86400000).toISOString(), created_at: daysAgo(1),
+  }
+  const hw2: Homework = {
+    id: 'demo-hw-2', class_id: 'demo-class', teacher_id: T, title: 'Part 5 오답 정리',
+    body: '이번 주 테스트에서 틀린 Part 5 문제를 오답노트에 정리해서 올려 주세요.',
+    due_at: new Date(Date.now() + 4 * 86400000).toISOString(), created_at: daysAgo(0),
+  }
+  const sub = (homework_id: string, student_id: string, lines: string[], status: HomeworkSubmission['status'], ago: number, comment = '') => ({
+    id: uuid(), homework_id, student_id, photos: [notePhoto(lines)], note: '', status, teacher_comment: comment,
+    submitted_at: daysAgo(ago), checked_at: status === 'submitted' ? null : daysAgo(ago / 2),
+  })
+  const msg = (sender: 'T' | 'S', student_id: string, body: string, minsAgo: number, extra: Partial<ChatMessage> = {}): Omit<ChatMessage, 'photo_url'> => ({
+    id: uuid(), teacher_id: T, student_id, sender_id: sender === 'T' ? T : student_id, body, photo: null, reply_to: null, deleted: false,
+    created_at: new Date(Date.now() - minsAgo * 60000).toISOString(), reactions: [], ...extra,
+  })
+  const m1 = msg('S', 's-jimin', '선생님 Day 1 테스트에서 adjust 뜻이 헷갈려요 😢', 180)
+  const m2 = msg('T', 's-jimin', 'adjust는 ‘조정하다, 적응하다’예요. adjust to + 명사 형태로 많이 나와요!', 170, { reply_to: m1.id, reactions: [{ user_id: 's-jimin', emoji: '❤️' }] })
+  const m3 = msg('S', 's-jimin', '감사합니다! 내일 숙제 사진도 올릴게요', 165)
+  const m4 = msg('T', 's-haneul', '하늘 학생, 이번 주 Day 테스트 18점 축하해요 👏', 600, { reactions: [{ user_id: 's-haneul', emoji: '😂' }] })
+  const m5 = msg('S', 's-haneul', '감사합니다!! 다음엔 만점 받을게요', 590)
+  const m6 = msg('S', 's-seojun', '선생님 혹시 다음 수업 교재 가져가야 하나요?', 25)
+  return {
+    homeworks: [hw1, hw2],
+    hwSubs: [
+      sub(hw1.id, 's-haneul', ['adjust  조정하다', 'adjust  조정하다', 'adjust  조정하다', 'replace  교체하다', 'replace  교체하다', 'replace  교체하다', 'arrange  준비하다'], 'checked', 0.6, '글씨 깔끔해요! 👍'),
+      sub(hw1.id, 's-seojun', ['adjust  조정하다', 'adjust', 'replace  교체하다', 'replace'], 'redo', 0.5, '3번씩 다 써서 다시 올려 주세요'),
+      sub(hw1.id, 's-yuna', ['adjust  조정하다', 'adjust  조정하다', 'adjust  조정하다', 'replace  교체하다', 'replace  교체하다'], 'submitted', 0.2),
+    ],
+    chat: [m4, m5, m1, m2, m3, m6],
+    chatReads: [
+      { teacher_id: T, student_id: 's-jimin', user_id: T, last_read_at: new Date(Date.now() - 160 * 60000).toISOString() },
+      { teacher_id: T, student_id: 's-jimin', user_id: 's-jimin', last_read_at: new Date(Date.now() - 166 * 60000).toISOString() },
+      { teacher_id: T, student_id: 's-haneul', user_id: T, last_read_at: new Date(Date.now() - 500 * 60000).toISOString() },
+      { teacher_id: T, student_id: 's-haneul', user_id: 's-haneul', last_read_at: new Date(Date.now() - 590 * 60000).toISOString() },
+    ],
+    announcements: [
+      { id: 'demo-ann-1', class_id: 'demo-class', teacher_id: T, body: '이번 주 금요일 수업은 30분 일찍(18:30) 시작해요. 모의고사 RC 파트를 풀 예정이니 연필과 시계를 챙겨 오세요!', photo: null, pinned: true, created_at: daysAgo(2) },
+      { id: 'demo-ann-2', class_id: 'demo-class', teacher_id: T, body: '숙제 인증 탭이 생겼어요. 숙제를 하고 사진을 찍어 올리면 ‘완료’로 바뀌어요 📸', photo: null, pinned: false, created_at: daysAgo(0.3) },
+      { id: 'demo-ann-3', class_id: 'demo-class-2', teacher_id: T, body: '주말반은 이번 주 토요일 휴강이에요. 일요일에 만나요.', photo: null, pinned: false, created_at: daysAgo(1) },
+    ],
+    annReads: [
+      { announcement_id: 'demo-ann-1', student_id: 's-haneul' },
+      { announcement_id: 'demo-ann-1', student_id: 's-seojun' },
+      { announcement_id: 'demo-ann-1', student_id: 's-yuna' },
+      { announcement_id: 'demo-ann-2', student_id: 's-haneul' },
+    ],
   }
 }
 
@@ -162,7 +232,11 @@ function demoStage4(): Pick<DB, 'attendance' | 'planner' | 'timer'> {
 function load(): DB {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return JSON.parse(raw) as DB
+    if (raw) {
+      const db = JSON.parse(raw) as DB
+      if (!db.homeworks) Object.assign(db, demoStage8()) // 예전에 저장한 체험 데이터에 8단계 예시 더하기
+      return db
+    }
   } catch { /* 새로 만듦 */ }
   const db = seed()
   save(db)
@@ -213,6 +287,24 @@ export function createDemoApi(): Api {
     return code
   }
   const isActive = (sid: string) => db.enrollments.some((e) => e.student_id === sid && e.status === 'active')
+  // 8단계: 채팅·공지가 바뀌면 열린 화면에 알려요 (같은 기기의 다른 탭도)
+  const listeners = new Set<() => void>()
+  const changed = () => {
+    commit()
+    listeners.forEach((f) => f())
+  }
+  const activeIn = (sid: string, cid: string) => db.enrollments.some((e) => e.student_id === sid && e.class_id === cid && e.status === 'active')
+  const pairOf = (partnerId: string) => (me().role === 'teacher' ? { teacher_id: me().id, student_id: partnerId } : { teacher_id: partnerId, student_id: me().id })
+  const pairActive = (t: string, sid: string) => db.enrollments.some((e) => e.student_id === sid && e.status === 'active' && db.classes.find((c) => c.id === e.class_id)?.teacher_id === t)
+  const profile = (id: string) => {
+    const u = db.users.find((x) => x.id === id)
+    return u ? strip(u) : undefined
+  }
+  const unreadFor = (t: string, sid: string) => {
+    const meId = me().id
+    const r = (db.chatReads ?? []).find((x) => x.teacher_id === t && x.student_id === sid && x.user_id === meId)?.last_read_at ?? ''
+    return (db.chat ?? []).filter((m) => m.teacher_id === t && m.student_id === sid && m.sender_id !== meId && !m.deleted && m.created_at > r).length
+  }
 
   return {
     mode: 'demo',
@@ -954,6 +1046,276 @@ export function createDemoApi(): Api {
       const { data: _d, ...rest } = a
       void _d
       return { reset, archive: { ...rest, label: r.label, created_at: r.created_at, restored_at: null } }
+    },
+    // ---------- 8단계: 사진 ----------
+    async uploadPhoto(file) {
+      // 체험판은 서버가 없어서 이 기기에만 저장해요 (앱이 미리 줄여서 보내요)
+      if (file.size > 900 * 1024) throw new Error('체험판에서는 작은 사진만 올릴 수 있어요. 실제 앱에서는 큰 사진도 자동으로 줄여서 올라가요.')
+      return await new Promise<string>((res, rej) => {
+        const r = new FileReader()
+        r.onload = () => res(String(r.result))
+        r.onerror = () => rej(new Error('사진을 읽지 못했어요'))
+        r.readAsDataURL(file)
+      })
+    },
+
+    // ---------- 8단계: 숙제 인증 ----------
+    async listHomework() {
+      const mine = db.classes.filter((c) => c.teacher_id === me().id)
+      return (db.homeworks ?? [])
+        .filter((h) => mine.some((c) => c.id === h.class_id))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .map((h): HomeworkSummary => {
+          const members = new Set(db.enrollments.filter((e) => e.class_id === h.class_id && e.status === 'active').map((e) => e.student_id))
+          const subs = (db.hwSubs ?? []).filter((x) => x.homework_id === h.id && members.has(x.student_id))
+          return {
+            ...h, class_name: mine.find((c) => c.id === h.class_id)?.name ?? '', active: members.size,
+            submitted: subs.length, checked: subs.filter((x) => x.status === 'checked').length, redo: subs.filter((x) => x.status === 'redo').length,
+          }
+        })
+    },
+
+    async getHomework(hid) {
+      const homework = (db.homeworks ?? []).find((h) => h.id === hid)
+      if (!homework) throw new Error('숙제를 찾을 수 없어요')
+      myClass(homework.class_id)
+      const students = db.enrollments
+        .filter((e) => e.class_id === homework.class_id && e.status === 'active')
+        .map((e) => profile(e.student_id))
+        .filter((p): p is Profile => !!p)
+        .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
+      const submissions = (db.hwSubs ?? []).filter((x) => x.homework_id === hid).map((x): HomeworkSubmission => ({ ...x, photo_urls: x.photos, student: profile(x.student_id) }))
+      return { homework: { ...homework }, submissions, students }
+    },
+
+    async createHomework(h) {
+      myClass(h.class_id)
+      if (!h.title.trim()) throw new Error('숙제 제목을 입력해 주세요')
+      const hw: Homework = { id: uuid(), teacher_id: me().id, created_at: now(), ...h, title: h.title.trim().slice(0, 80) }
+      ;(db.homeworks ??= []).push(hw)
+      changed()
+      return { ...hw }
+    },
+
+    async updateHomework(hid, patch) {
+      const h = (db.homeworks ?? []).find((x) => x.id === hid)
+      if (!h) throw new Error('숙제를 찾을 수 없어요')
+      myClass(h.class_id)
+      Object.assign(h, patch)
+      changed()
+    },
+
+    async deleteHomework(hid) {
+      const h = (db.homeworks ?? []).find((x) => x.id === hid)
+      if (h) myClass(h.class_id)
+      db.homeworks = (db.homeworks ?? []).filter((x) => x.id !== hid)
+      db.hwSubs = (db.hwSubs ?? []).filter((x) => x.homework_id !== hid)
+      changed()
+    },
+
+    async reviewHomework(sid, status, comment) {
+      const x = (db.hwSubs ?? []).find((r) => r.id === sid)
+      const h = x && (db.homeworks ?? []).find((r) => r.id === x.homework_id)
+      if (!x || !h) throw new Error('인증 기록을 찾을 수 없어요')
+      myClass(h.class_id)
+      Object.assign(x, { status, teacher_comment: comment.slice(0, 500), checked_at: status === 'submitted' ? null : now() })
+      changed()
+    },
+
+    async myHomework() {
+      const id = me().id
+      const cls = db.enrollments.filter((e) => e.student_id === id && e.status === 'active').map((e) => e.class_id)
+      return (db.homeworks ?? [])
+        .filter((h) => cls.includes(h.class_id))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .map((h): MyHomework => {
+          const sub = (db.hwSubs ?? []).find((x) => x.homework_id === h.id && x.student_id === id)
+          return { ...h, class_name: db.classes.find((c) => c.id === h.class_id)?.name ?? '', submission: sub ? { ...sub, photo_urls: sub.photos } : null }
+        })
+    },
+
+    async submitHomework(hid, photos, note) {
+      await wait()
+      const id = me().id
+      const h = (db.homeworks ?? []).find((x) => x.id === hid)
+      if (!h || !activeIn(id, h.class_id)) throw new Error('인증할 수 없는 숙제예요')
+      if (photos.length === 0) throw new Error('사진을 한 장 이상 올려 주세요')
+      if (photos.length > 6) throw new Error('사진은 6장까지 올릴 수 있어요')
+      db.hwSubs ??= []
+      const cur = db.hwSubs.find((x) => x.homework_id === hid && x.student_id === id)
+      const patch = { photos, note: note.slice(0, 500), status: 'submitted' as const, submitted_at: now(), checked_at: null }
+      if (cur) Object.assign(cur, patch)
+      else db.hwSubs.push({ id: uuid(), homework_id: hid, student_id: id, teacher_comment: '', ...patch })
+      try {
+        changed()
+      } catch {
+        throw new Error('이 기기 저장 공간이 꽉 찼어요. 위쪽 ‘처음 상태로’를 누르고 다시 해 보세요.')
+      }
+    },
+
+    // ---------- 8단계: 1:1 채팅 ----------
+    async chatThreads() {
+      const u = me()
+      const teacher = u.role === 'teacher'
+      const people = new Map<string, { classes: string[]; active: boolean }>()
+      if (teacher) {
+        for (const e of db.enrollments) {
+          const c = db.classes.find((x) => x.id === e.class_id)
+          if (!c || c.teacher_id !== u.id || e.status === 'pending' || e.status === 'rejected') continue
+          const cur = people.get(e.student_id) ?? { classes: [], active: false }
+          if (e.status === 'active') { cur.active = true; cur.classes.push(c.name) }
+          people.set(e.student_id, cur)
+        }
+      } else {
+        for (const e of db.enrollments.filter((x) => x.student_id === u.id && (x.status === 'active' || x.status === 'withdrawn'))) {
+          const c = db.classes.find((x) => x.id === e.class_id)
+          if (!c) continue
+          const cur = people.get(c.teacher_id) ?? { classes: [], active: false }
+          if (e.status === 'active') { cur.active = true; cur.classes.push(c.name) }
+          people.set(c.teacher_id, cur)
+        }
+      }
+      const out: ChatThread[] = []
+      for (const [pid, v] of people) {
+        const partner = profile(pid)
+        if (!partner) continue
+        const p = teacher ? { t: u.id, s: pid } : { t: pid, s: u.id }
+        const msgs = (db.chat ?? []).filter((m) => m.teacher_id === p.t && m.student_id === p.s)
+        const last = msgs.reduce<(typeof msgs)[number] | null>((a, m) => (!a || m.created_at > a.created_at ? m : a), null)
+        if (!v.active && !last) continue
+        out.push({ partner, class_names: v.classes, last: last ? { ...last, photo_url: null } : null, unread: unreadFor(p.t, p.s), active: v.active })
+      }
+      return out.sort((a, b) => (b.last?.created_at ?? '').localeCompare(a.last?.created_at ?? '') || a.partner.name.localeCompare(b.partner.name, 'ko'))
+    },
+
+    async chatRoom(partnerId) {
+      const p = pairOf(partnerId)
+      const msgs = (db.chat ?? []).filter((m) => m.teacher_id === p.teacher_id && m.student_id === p.student_id).sort((a, b) => a.created_at.localeCompare(b.created_at))
+      const other = (db.chatReads ?? []).find((r) => r.teacher_id === p.teacher_id && r.student_id === p.student_id && r.user_id !== me().id)
+      return { messages: msgs.map((m) => ({ ...m, reactions: [...m.reactions], photo_url: m.photo })), partner_read_at: other?.last_read_at ?? null }
+    },
+
+    async sendChat(partnerId, m) {
+      const p = pairOf(partnerId)
+      if (!pairActive(p.teacher_id, p.student_id)) throw new Error('지금은 이 대화방에 보낼 수 없어요. (같은 반 재원생과만 대화할 수 있어요)')
+      const body = m.body.trim().slice(0, 2000)
+      if (!body && !m.photo) return
+      ;(db.chat ??= []).push({ id: uuid(), ...p, sender_id: me().id, body, photo: m.photo ?? null, reply_to: m.reply_to ?? null, deleted: false, created_at: now(), reactions: [] })
+      try {
+        changed()
+      } catch {
+        db.chat.pop()
+        throw new Error('이 기기 저장 공간이 꽉 찼어요. 사진을 줄이거나 ‘처음 상태로’를 눌러 주세요.')
+      }
+    },
+
+    async reactChat(mid, emoji) {
+      const m = (db.chat ?? []).find((x) => x.id === mid)
+      if (!m || m.deleted) throw new Error('메시지를 찾을 수 없어요')
+      const id = me().id
+      if (m.teacher_id !== id && m.student_id !== id) throw new Error('내 대화가 아니에요')
+      m.reactions = m.reactions.filter((r) => r.user_id !== id)
+      if (emoji) m.reactions.push({ user_id: id, emoji: emoji as Reaction })
+      changed()
+    },
+
+    async deleteChat(mid) {
+      const m = (db.chat ?? []).find((x) => x.id === mid)
+      if (!m || m.sender_id !== me().id) throw new Error('내가 보낸 메시지만 지울 수 있어요')
+      Object.assign(m, { deleted: true, body: '', photo: null, reactions: [] })
+      changed()
+    },
+
+    async markChatRead(partnerId) {
+      const p = pairOf(partnerId)
+      db.chatReads ??= []
+      const id = me().id
+      const r = db.chatReads.find((x) => x.teacher_id === p.teacher_id && x.student_id === p.student_id && x.user_id === id)
+      if (r) r.last_read_at = now()
+      else db.chatReads.push({ ...p, user_id: id, last_read_at: now() })
+      commit()
+    },
+
+    async chatUnread() {
+      const id = me().id
+      const pairs = new Set((db.chat ?? []).filter((m) => m.teacher_id === id || m.student_id === id).map((m) => `${m.teacher_id}|${m.student_id}`))
+      let n = 0
+      for (const k of pairs) {
+        const [t, sid] = k.split('|')
+        n += unreadFor(t, sid)
+      }
+      return n
+    },
+
+    // ---------- 8단계: 반 공지 ----------
+    async listAnnouncements() {
+      const u = me()
+      const list = (db.announcements ?? []).slice().sort((a, b) => b.created_at.localeCompare(a.created_at))
+      const cname = (cid: string) => db.classes.find((c) => c.id === cid)?.name ?? ''
+      if (u.role === 'teacher') {
+        const mine = new Set(db.classes.filter((c) => c.teacher_id === u.id).map((c) => c.id))
+        return list.filter((a) => mine.has(a.class_id)).map((a): Announcement => {
+          const members = db.enrollments.filter((e) => e.class_id === a.class_id && e.status === 'active').map((e) => e.student_id)
+          const readers = members.filter((sid) => (db.annReads ?? []).some((r) => r.announcement_id === a.id && r.student_id === sid))
+          return { ...a, photo_url: a.photo, class_name: cname(a.class_id), read_count: readers.length, total: members.length, readers: readers.map((sid) => profile(sid)?.name ?? '') }
+        })
+      }
+      return list
+        .filter((a) => activeIn(u.id, a.class_id))
+        .map((a): Announcement => ({ ...a, photo_url: a.photo, class_name: cname(a.class_id), read: (db.annReads ?? []).some((r) => r.announcement_id === a.id && r.student_id === u.id) }))
+    },
+
+    async createAnnouncement(classIds, body, photo, pinned) {
+      if (classIds.length === 0) throw new Error('보낼 반을 골라 주세요')
+      if (!body.trim()) throw new Error('공지 내용을 입력해 주세요')
+      for (const c of classIds) myClass(c)
+      for (const c of classIds) (db.announcements ??= []).push({ id: uuid(), class_id: c, teacher_id: me().id, body: body.trim().slice(0, 2000), photo, pinned, created_at: now() })
+      changed()
+      return classIds.length
+    },
+
+    async updateAnnouncement(aid, patch) {
+      const a = (db.announcements ?? []).find((x) => x.id === aid)
+      if (!a) throw new Error('공지를 찾을 수 없어요')
+      myClass(a.class_id)
+      Object.assign(a, patch)
+      changed()
+    },
+
+    async deleteAnnouncement(aid) {
+      const a = (db.announcements ?? []).find((x) => x.id === aid)
+      if (a) myClass(a.class_id)
+      db.announcements = (db.announcements ?? []).filter((x) => x.id !== aid)
+      db.annReads = (db.annReads ?? []).filter((x) => x.announcement_id !== aid)
+      changed()
+    },
+
+    async markAnnouncementsRead(ids) {
+      const id = me().id
+      if (me().role !== 'student') return
+      db.annReads ??= []
+      for (const a of ids) if (!db.annReads.some((r) => r.announcement_id === a && r.student_id === id)) db.annReads.push({ announcement_id: a, student_id: id })
+      commit()
+    },
+
+    subscribe(onChange) {
+      listeners.add(onChange)
+      // 같은 기기의 다른 탭(예: 선생님 탭 ↔ 학생 탭)에서 바꾼 것도 반영
+      const onStorage = (e: StorageEvent) => {
+        if (e.key !== KEY || !e.newValue) return
+        try {
+          const fresh = JSON.parse(e.newValue) as DB
+          Object.assign(db, fresh)
+          onChange()
+        } catch {
+          /* 무시 */
+        }
+      }
+      window.addEventListener('storage', onStorage)
+      return () => {
+        listeners.delete(onChange)
+        window.removeEventListener('storage', onStorage)
+      }
     },
   }
 }

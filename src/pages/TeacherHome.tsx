@@ -6,8 +6,20 @@ import type { ClassRow, Enrollment } from '../lib/types'
 import { Icon, Modal } from '../components/ui'
 import { errMsg } from '../lib/util'
 
+/** 안 읽은 채팅 수 (메뉴 배지) */
+function useChatUnread() {
+  const [n, setN] = useState(0)
+  useEffect(() => {
+    const load = () => api.chatUnread().then(setN).catch(() => {})
+    load()
+    return api.subscribe(load)
+  }, [])
+  return n
+}
+
 export function TeacherHeader() {
   const { user } = useSession()
+  const unread = useChatUnread()
   return (
     <header className="t-header">
       <div className="inner">
@@ -21,6 +33,9 @@ export function TeacherHeader() {
           <NavLink to="/t/lessons">수업 복습</NavLink>
           <NavLink to="/t/tests">테스트</NavLink>
           <NavLink to="/t/bank">문제 은행</NavLink>
+          <NavLink to="/t/homework">숙제</NavLink>
+          <NavLink to="/t/chat">채팅{unread > 0 && <span className="badge" style={{ marginLeft: 4 }}>{unread > 99 ? '99+' : unread}</span>}</NavLink>
+          <NavLink to="/t/notices">공지</NavLink>
         </nav>
         <div className="grow" />
         <Link to="/s" className="btn sm">{Icon.book(16)} 학생 화면으로 보기</Link>

@@ -311,6 +311,105 @@ export interface StudyAnswer {
   choices?: string[] | null
 }
 
+// 8단계: 숙제 사진 인증 · 1:1 채팅 · 반 공지
+export interface Homework {
+  id: string
+  class_id: string
+  teacher_id: string
+  title: string
+  body: string
+  due_at: string | null
+  created_at: string
+}
+
+export type HwStatus = 'submitted' | 'checked' | 'redo'
+
+export interface HomeworkSubmission {
+  id: string
+  homework_id: string
+  student_id: string
+  /** 저장소 경로 (체험 모드에서는 사진 데이터) */
+  photos: string[]
+  /** 화면에 띄울 사진 주소 */
+  photo_urls: string[]
+  note: string
+  status: HwStatus
+  teacher_comment: string
+  submitted_at: string
+  checked_at: string | null
+  student?: Profile
+}
+
+export interface HomeworkSummary extends Homework {
+  class_name: string
+  active: number
+  submitted: number
+  checked: number
+  redo: number
+}
+
+export interface MyHomework extends Homework {
+  class_name: string
+  submission: HomeworkSubmission | null
+}
+
+export const REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '✅'] as const
+export type Reaction = (typeof REACTIONS)[number]
+
+export interface ChatMessage {
+  id: string
+  teacher_id: string
+  student_id: string
+  sender_id: string
+  body: string
+  photo: string | null
+  photo_url: string | null
+  reply_to: string | null
+  deleted: boolean
+  created_at: string
+  reactions: { user_id: string; emoji: Reaction }[]
+}
+
+export interface ChatThread {
+  /** 대화 상대 (선생님이면 학생, 학생이면 선생님) */
+  partner: Profile
+  class_names: string[]
+  last: ChatMessage | null
+  unread: number
+  /** 지금 같은 반이 아니면 보내기 막힘 */
+  active: boolean
+}
+
+export interface ChatRoom {
+  messages: ChatMessage[]
+  /** 상대가 마지막으로 읽은 시각 (내 메시지 '읽음' 표시용) */
+  partner_read_at: string | null
+}
+
+export interface Announcement {
+  id: string
+  class_id: string
+  teacher_id: string
+  body: string
+  photo: string | null
+  photo_url: string | null
+  pinned: boolean
+  created_at: string
+  class_name: string
+  /** 학생: 내가 읽었는지 */
+  read?: boolean
+  /** 선생님: 읽은 학생 수 / 재원생 수 */
+  read_count?: number
+  total?: number
+  readers?: string[]
+}
+
+export interface ChatMessageInput {
+  body: string
+  photo?: string | null
+  reply_to?: string | null
+}
+
 export interface SignUpInput {
   username: string
   password: string
@@ -414,4 +513,37 @@ export interface Api {
   restoreClassWords(resetId: string): Promise<number>
   /** 학생: 내 반에서 가장 최근의 새 달 시작 + 내 지난 기록 */
   myLatestReset(): Promise<{ reset: TermReset; archive: TermArchive | null } | null>
+
+  // 8단계: 사진 (숙제·채팅·공지 공통) → 저장소 경로
+  uploadPhoto(file: Blob): Promise<string>
+
+  // 8단계: 숙제 인증 (선생님)
+  listHomework(): Promise<HomeworkSummary[]>
+  getHomework(id: string): Promise<{ homework: Homework; submissions: HomeworkSubmission[]; students: Profile[] }>
+  createHomework(h: Pick<Homework, 'class_id' | 'title' | 'body' | 'due_at'>): Promise<Homework>
+  updateHomework(id: string, patch: Partial<Pick<Homework, 'title' | 'body' | 'due_at'>>): Promise<void>
+  deleteHomework(id: string): Promise<void>
+  reviewHomework(submissionId: string, status: HwStatus, comment: string): Promise<void>
+  // 8단계: 숙제 인증 (학생)
+  myHomework(): Promise<MyHomework[]>
+  submitHomework(homeworkId: string, photos: string[], note: string): Promise<void>
+
+  // 8단계: 1:1 채팅 (partnerId = 선생님이면 학생 id, 학생이면 선생님 id)
+  chatThreads(): Promise<ChatThread[]>
+  chatRoom(partnerId: string): Promise<ChatRoom>
+  sendChat(partnerId: string, m: ChatMessageInput): Promise<void>
+  reactChat(messageId: string, emoji: Reaction | null): Promise<void>
+  deleteChat(messageId: string): Promise<void>
+  markChatRead(partnerId: string): Promise<void>
+  chatUnread(): Promise<number>
+
+  // 8단계: 반 공지
+  listAnnouncements(): Promise<Announcement[]>
+  createAnnouncement(classIds: string[], body: string, photo: string | null, pinned: boolean): Promise<number>
+  updateAnnouncement(id: string, patch: { pinned?: boolean }): Promise<void>
+  deleteAnnouncement(id: string): Promise<void>
+  markAnnouncementsRead(ids: string[]): Promise<void>
+
+  /** 채팅·공지가 바뀌면 부름 (실시간). 돌려주는 함수로 구독을 끊어요. */
+  subscribe(onChange: () => void): () => void
 }

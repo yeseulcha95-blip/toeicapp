@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useSession } from '../lib/session'
-import type { Attempt, Enrollment, LessonSummary, Progress, TermArchive, TermReset, Test, Word } from '../lib/types'
+import type { Announcement, Attempt, Enrollment, MyHomework, LessonSummary, Progress, TermArchive, TermReset, Test, Word } from '../lib/types'
 import { dueInfo, lessonDone } from '../lib/lesson'
 import { studentTestState } from './StudentTest'
 import { Bar, Icon } from '../components/ui'
@@ -50,6 +50,9 @@ export default function StudentHome() {
   const [checking, setChecking] = useState(false)
   const [lessons, setLessons] = useState<LessonSummary[]>([])
   const [term, setTerm] = useState<{ reset: TermReset; archive: TermArchive | null } | null>(null)
+  const [hw, setHw] = useState<MyHomework[]>([])
+  const [unreadChat, setUnreadChat] = useState(0)
+  const [notices, setNotices] = useState<Announcement[]>([])
   const todayKst = kstDate()
 
   useEffect(() => {
@@ -72,6 +75,11 @@ export default function StudentHome() {
           setTodaySec(logs.reduce((s2, l) => s2 + l.seconds, 0))
           const ls = await api.myLessons().catch(() => [])
           if (alive) setLessons(ls)
+          const [h, uc, an] = await Promise.all([api.myHomework().catch(() => []), api.chatUnread().catch(() => 0), api.listAnnouncements().catch(() => [])])
+          if (!alive) return
+          setHw(h)
+          setUnreadChat(uc)
+          setNotices(an)
           const tr = await api.myLatestReset().catch(() => null)
           if (alive && tr && Date.now() - new Date(tr.reset.created_at).getTime() < 14 * 86400000 && !termSeen(tr.reset.id)) setTerm(tr)
         } else {
@@ -85,6 +93,15 @@ export default function StudentHome() {
       alive = false
     }
   }, [tick])
+
+  // 새 채팅·공지가 오면 배지만 다시 세요
+  useEffect(() => {
+    if (user?.role !== 'student') return
+    return api.subscribe(() => {
+      api.chatUnread().then(setUnreadChat).catch(() => {})
+      api.listAnnouncements().then(setNotices).catch(() => {})
+    })
+  }, [user?.role])
 
   const days = useMemo(() => {
     const known = new Set(progress.filter((p) => p.status === 'known').map((p) => p.word_id))
@@ -108,6 +125,8 @@ export default function StudentHome() {
   const contStat = days.find(([d]) => d === cont)?.[1]
   const today = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' })
   const attended = !!att?.includes(todayKst)
+  const hwTodo = hw.filter((h) => !h.submission || h.submission.status === 'redo')
+  const newNotices = notices.filter((a) => !a.read)
 
   async function checkIn() {
     if (isTeacher) return setErr('미리보기에서는 출석이 기록되지 않아요. 학생 계정에서는 이 버튼으로 출석해요.')
@@ -199,6 +218,33 @@ export default function StudentHome() {
                 ) : (
                   <button className="btn primary" onClick={checkIn} disabled={checking}>출석하기</button>
                 )}
+              </div>
+              {newNotices.length > 0 && (
+                <Link to="/s/notices" className="card tight notice-banner">
+                  <span className="notice-ico" aria-hidden="true">{Icon.megaphone(18)}</span>
+                  <span className="grow">
+                    <span className="tiny bold" style={{ color: 'var(--orange)', display: 'block' }}>새 공지 {newNotices.length > 1 ? `${newNotices.length}개` : ''} · {newNotices[0].class_name}</span>
+                    <span className="small ellipsis" style={{ display: 'block' }}>{newNotices[0].body.replace(/\s+/g, ' ')}</span>
+                  </span>
+                  {Icon.next()}
+                </Link>
+              )}
+              <div className="quick three">
+                <Link to="/s/homework" className={hwTodo.length ? 'alert' : ''}>
+                  <span className="q-ico">{Icon.camera(20)}</span>
+                  <span className="bold">숙제 인증</span>
+                  <span className="tiny muted">{hw.length === 0 ? '숙제 없음' : hwTodo.length ? `남은 숙제 ${hwTodo.length}개` : '모두 완료 ✓'}</span>
+                </Link>
+                <Link to="/s/chat">
+                  <span className="q-ico">{Icon.chat(20)}{unreadChat > 0 && <span className="badge">{unreadChat > 99 ? '99+' : unreadChat}</span>}</span>
+                  <span className="bold">선생님 채팅</span>
+                  <span className="tiny muted">{unreadChat ? `새 메시지 ${unreadChat}개` : '1:1 질문하기'}</span>
+                </Link>
+                <Link to="/s/notices">
+                  <span className="q-ico">{Icon.megaphone(20)}{newNotices.length > 0 && <span className="badge">{newNotices.length}</span>}</span>
+                  <span className="bold">반 공지</span>
+                  <span className="tiny muted">{notices.length ? `공지 ${notices.length}개` : '공지 없음'}</span>
+                </Link>
               </div>
               <div className="quick">
                 <Link to="/s/timer">
