@@ -526,8 +526,12 @@ export function createSupabaseApi(url: string, key: string): Api {
     // ---------- 5단계: 수업 복습 ----------
     async listLessons() {
       const id = await uid()
-      const rows = check(await sb.from('lessons').select('*, assigns:lesson_classes(*)').eq('teacher_id', id).order('sort_order', { ascending: true, nullsFirst: true }).order('created_at', { ascending: false })) as Lesson[]
-      return rows.map((l) => ({ ...l, assigns: l.assigns ?? [] }))
+      const rows = check(await sb.from('lessons').select('*, assigns:lesson_classes(*), video_progress(completed)').eq('teacher_id', id).order('sort_order', { ascending: true, nullsFirst: true }).order('created_at', { ascending: false })) as Lesson[]
+      return (rows as (Lesson & { video_progress?: { completed: boolean }[] })[]).map(({ video_progress, ...l }) => ({
+        ...l,
+        assigns: l.assigns ?? [],
+        video_done: (video_progress ?? []).filter((v) => v.completed).length,
+      }))
     },
 
     async assignLessons(lessonIds, classIds, lessonDate, videoDue) {

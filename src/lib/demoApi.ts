@@ -1007,7 +1007,11 @@ export function createDemoApi(): Api {
       const id = me().id
       return (db.lessons ?? [])
         .filter((l) => l.teacher_id === id)
-        .map((l) => ({ ...l, assigns: (db.lessonClasses ?? []).filter((a) => a.lesson_id === l.id).map((a) => ({ ...a })) }))
+        .map((l) => ({
+          ...l,
+          assigns: (db.lessonClasses ?? []).filter((a) => a.lesson_id === l.id).map((a) => ({ ...a })),
+          video_done: (db.video ?? []).filter((v) => v.lesson_id === l.id && v.completed).length,
+        }))
         .sort((a, b) => (a.sort_order ?? -1) - (b.sort_order ?? -1) || b.created_at.localeCompare(a.created_at))
     },
 

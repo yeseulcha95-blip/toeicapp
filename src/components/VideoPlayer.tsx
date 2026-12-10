@@ -66,12 +66,18 @@ function loadYouTube(): Promise<YTNamespace> {
  * 수업 영상 플레이어. 재생하는 동안 1초씩 시청 시간을 세고, 15초마다·멈출 때·나갈 때 onProgress로 보내요.
  * (빨리감기로 건너뛴 부분은 시청 시간에 들어가지 않아요)
  */
-export function VideoPlayer({ url, startAt, onProgress }: { url: string; startAt: number; onProgress: (addSeconds: number, duration: number, pos: number) => void }) {
+export function VideoPlayer({ url, startAt, onProgress, onLive }: {
+  url: string; startAt: number; onProgress: (addSeconds: number, duration: number, pos: number) => void
+  /** 1초마다: 아직 저장 안 한 시청 시간, 영상 길이 (화면의 시청률을 바로바로 올리려고) */
+  onLive?: (pendingSeconds: number, duration: number) => void
+}) {
   const box = useRef<HTMLDivElement>(null)
   const vid = useRef<HTMLVideoElement>(null)
   const pending = useRef(0)
   const cb = useRef(onProgress)
   cb.current = onProgress
+  const live = useRef(onLive)
+  live.current = onLive
   const [err, setErr] = useState('')
   const yt = youtubeId(url)
   const file = !yt && isVideoFile(url)
@@ -104,6 +110,7 @@ export function VideoPlayer({ url, startAt, onProgress }: { url: string; startAt
         pos = v.currentTime
         if (!v.paused && !v.ended) pending.current += Math.min(v.playbackRate || 1, 2)
       }
+      live.current?.(pending.current, dur)
     }, 1000)
     const saver = setInterval(flush, 15000)
     const onHide = () => document.visibilityState === 'hidden' && flush()
@@ -181,7 +188,7 @@ export function VideoPlayer({ url, startAt, onProgress }: { url: string; startAt
       </div>
       {err && (
         <div className="error">
-          {err}. <a href={url} target="_blank" rel="noreferrer">유튜브에서 열기</a>
+          {err}. <a href={url} target="_blank" rel="noreferrer">유튜브에서 열기</a> (유튜브에서 보면 시청 기록이 남지 않아요. 잠시 뒤 새로고침해서 앱 안에서 봐 주세요)
         </div>
       )}
     </div>

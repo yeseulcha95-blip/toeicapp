@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import type { LessonSummary } from '../lib/types'
 import { BackButton, Bar } from '../components/ui'
-import { VideoPlayer } from '../components/VideoPlayer'
+import { VideoPlayer, mmss } from '../components/VideoPlayer'
 import { dueInfo, lessonDone, videoPct } from '../lib/lesson'
 import { errMsg } from '../lib/util'
 
@@ -72,6 +72,8 @@ export function StudentLesson() {
   const nav = useNavigate()
   const [l, setL] = useState<LessonSummary | null>(null)
   const [err, setErr] = useState('')
+  const [liveAdd, setLiveAdd] = useState(0)
+  const [liveDur, setLiveDur] = useState(0)
   const load = useCallback(async () => {
     try {
       const all = await api.myLessons()
@@ -92,11 +94,18 @@ export function StudentLesson() {
     },
     [id, load],
   )
+  const onLive = useCallback((p: number, d: number) => {
+    setLiveAdd(p)
+    if (d) setLiveDur(d)
+  }, [])
 
   if (err) return <div className="mobile"><BackButton to="/s/lessons" /><div className="error">{err}</div></div>
   if (!l) return <div className="mobile muted center" style={{ paddingTop: 80 }}>불러오는 중…</div>
   const v = l.video
-  const pct = videoPct(v?.watched_seconds ?? 0, v?.duration ?? 0)
+  // 저장된 시청 시간 + 지금 보고 있는 중인 시간 (15초마다 저장돼요)
+  const dur = v?.duration || liveDur
+  const watched = Math.min(dur || Infinity, (v?.watched_seconds ?? 0) + liveAdd)
+  const pct = v?.completed ? 100 : videoPct(watched, dur)
 
   return (
     <div className="mobile">
@@ -111,12 +120,15 @@ export function StudentLesson() {
 
       {l.video_url && (
         <div className="card stack" style={{ padding: 12 }}>
-          <VideoPlayer url={l.video_url} startAt={v && !v.completed ? v.last_pos : 0} onProgress={onProgress} />
-          <div className="between small">
-            <span className="muted">시청 {pct}%{v?.completed ? ' · 완료' : ''}</span>
-            <span className="tiny muted">90% 이상 보면 완료</span>
+          <VideoPlayer url={l.video_url} startAt={v && !v.completed ? v.last_pos : 0} onProgress={onProgress} onLive={onLive} />
+          <div className="between" style={{ alignItems: 'baseline' }}>
+            <span><b style={{ fontSize: 20, color: v?.completed ? 'var(--ok)' : 'var(--indigo)' }}>{pct}%</b> <span className="small muted">{v?.completed ? '시청 완료' : '시청'}</span></span>
+            <span className="small muted">{dur ? `본 시간 ${mmss(watched)} / 영상 ${mmss(dur)}` : '재생하면 시청 시간이 쌓여요'}</span>
           </div>
           <Bar value={pct} thin color={v?.completed ? 'var(--ok)' : undefined} />
+          <div className="tiny muted" style={{ lineHeight: 1.5 }}>
+            90% 이상 보면 완료예요. 꼭 <b>이 화면 안에서</b> 재생해 주세요. 유튜브 앱이나 새 창으로 열면 시청 기록이 남지 않아요. 건너뛴 부분은 시청 시간에 들어가지 않고, 선생님도 내 시청 기록을 볼 수 있어요.
+          </div>
         </div>
       )}
 
