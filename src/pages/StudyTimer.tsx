@@ -7,10 +7,47 @@ import { BackButton } from '../components/ui'
 import { errMsg, hm, kstDate } from '../lib/util'
 
 // 타이머 상태는 기기에 저장해서, 다른 화면에 다녀와도 이어져요.
+type Mode = 'stopwatch' | 'timer'
 interface TimerState {
   startedAt: string // 처음 시작한 시각
   runningSince: number | null // 지금 돌아가는 중이면 그 시각(ms)
   accumulated: number // 멈추기 전까지 쌓인 초
+  mode?: Mode // 스톱워치(늘어남) / 타이머(줄어듦). 예전 기록은 스톱워치
+  target?: number // 타이머 목표 초
+}
+const MIN_KEY = 'chalyeok-timer-min'
+const PRESETS = [25, 50, 90]
+
+function loadMin() {
+  try {
+    const v = Number(localStorage.getItem(MIN_KEY))
+    return v >= 1 && v <= 600 ? v : 50
+  } catch {
+    return 50
+  }
+}
+
+/** 타이머가 끝나면 짧은 알림음 + 진동 */
+function ring() {
+  try {
+    navigator.vibrate?.([300, 150, 300])
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!Ctx) return
+    const ctx = new Ctx()
+    ;[0, 0.35, 0.7].forEach((t) => {
+      const o = ctx.createOscillator()
+      const g = ctx.createGain()
+      o.frequency.value = 880
+      g.gain.setValueAtTime(0.25, ctx.currentTime + t)
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.3)
+      o.connect(g).connect(ctx.destination)
+      o.start(ctx.currentTime + t)
+      o.stop(ctx.currentTime + t + 0.3)
+    })
+    setTimeout(() => ctx.close(), 1500)
+  } catch {
+    /* 무시 */
+  }
 }
 const KEY = 'chalyeok-timer'
 
@@ -49,6 +86,9 @@ export default function StudyTimer() {
   const [err, setErr] = useState('')
   const [saved, setSaved] = useState('')
   const running = !!st?.runningSince
+  const [tab, setTab] = useState<Mode>(st?.mode ?? 'stopwatch')
+  const [minutes, setMinutes] = useState(loadMin)
+  const mode: Mode = st ? st.mode ?? 'stopwatch' : tab
   const preview = useSession().user?.role === 'teacher'
   const stRef = useRef(st)
   stRef.current = st
@@ -105,7 +145,16 @@ export default function StudyTimer() {
 
   async function start() {
     setSaved('')
-    const s: TimerState = st ? { ...st, runningSince: Date.now() } : { startedAt: new Date().toISOString(), runningSince: Date.now(), accumulated: 0 }
+    const s: TimerState = st
+      ? { ...st, runningSince: Date.now() }
+      : { startedAt: new Date().toISOString(), runningSince: Date.now(), accumulated: 0, mode: tab, target: tab === 'timer' ? minutes * 60 : undefined }
+    if (!st && tab === 'timer') {
+      try {
+        localStorage.setItem(MIN_KEY, String(minutes))
+      } catch {
+        /* 무시 */
+      }
+    }
     update(s)
     await api.presencePing(true, s.startedAt).catch(() => {})
     refreshMates()
@@ -118,16 +167,17 @@ export default function StudyTimer() {
     refreshMates()
   }
 
-  async function finish() {
-    if (!st) return
-    const sec = elapsed(st)
+  async function finish(done = false) {
+    const cur = stRef.current
+    if (!cur) return
+    const sec = cur.target ? Math.min(cur.target, elapsed(cur)) : elapsed(cur)
     setErr('')
     try {
       if (preview) {
         setSaved('미리보기라 공부 시간은 기록되지 않아요.')
       } else if (sec >= 60) {
-        await api.saveTimer(st.startedAt, sec)
-        setSaved(`${hm(sec)} 공부를 기록했어요.`)
+        await api.saveTimer(cur.startedAt, sec)
+        setSaved(`${done ? '타이머 끝! ' : ''}${hm(sec)} 공부를 공부 시간에 더했어요.`)
       } else {
         setSaved('1분 미만은 기록하지 않아요.')
       }
@@ -141,6 +191,20 @@ export default function StudyTimer() {
   }
 
   const sec = elapsed(st, now)
+  const target = st?.target ?? minutes * 60
+  const shownSec = mode === 'timer' ? Math.max(0, target - sec) : sec
+
+  // 타이머가 0이 되면 알림을 울리고 자동으로 공부 시간에 기록
+  const finishing = useRef(false)
+  useEffect(() => {
+    if (!st?.target || finishing.current || elapsed(st, now) < st.target) return
+    finishing.current = true
+    if (st.runningSince && Date.now() - st.runningSince < (st.target + 5) * 1000) ring()
+    finish(true).finally(() => {
+      finishing.current = false
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now, st])
 
   return (
     <div className="mobile">
@@ -151,19 +215,59 @@ export default function StudyTimer() {
 
       {err && <div className="error">{err}</div>}
 
-      <div className="card stack center" style={{ padding: '28px 18px', gap: 14 }}>
-        <div className="tiny muted">{running ? '공부 중' : st ? '잠시 멈춤' : '시작을 눌러 공부를 기록해요'}</div>
-        <div className={`timer-clock ${running ? 'on' : ''}`} aria-live="off">{clock(sec)}</div>
+      <div className="card stack center" style={{ padding: '22px 18px 26px', gap: 14 }}>
+        <div className="seg" role="tablist" aria-label="타이머 종류" style={{ alignSelf: 'center' }}>
+          {([['stopwatch', '스톱워치'], ['timer', '타이머']] as const).map(([k, label]) => (
+            <button
+              key={k}
+              role="tab"
+              aria-selected={mode === k}
+              className={mode === k ? 'on' : ''}
+              disabled={!!st && mode !== k}
+              onClick={() => setTab(k)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="tiny muted">
+          {running ? (mode === 'timer' ? '공부 중 · 남은 시간' : '공부 중') : st ? '잠시 멈춤' : mode === 'timer' ? '목표 시간을 정하고 시작하세요' : '시작을 누르면 공부 시간이 늘어나요'}
+        </div>
+        <div className={`timer-clock ${running ? 'on' : ''}`} aria-live="off">{clock(shownSec)}</div>
+        {mode === 'timer' && st && <div className="bar thin" style={{ width: '80%', alignSelf: 'center' }}><span style={{ width: `${Math.min(100, (sec / target) * 100)}%` }} /></div>}
+        {mode === 'timer' && !st && (
+          <div className="stack" style={{ gap: 10, alignItems: 'center' }}>
+            <div className="row" style={{ gap: 8, justifyContent: 'center' }}>
+              {PRESETS.map((m) => (
+                <button key={m} className={`btn sm ${minutes === m ? 'primary' : ''}`} onClick={() => setMinutes(m)}>{m}분</button>
+              ))}
+            </div>
+            <div className="row" style={{ gap: 8, justifyContent: 'center' }}>
+              <button className="btn sm" aria-label="5분 줄이기" onClick={() => setMinutes((m) => Math.max(5, m - 5))}>−5분</button>
+              <label className="row small" style={{ gap: 6 }}>
+                <input className="input" style={{ width: 72, height: 36, textAlign: 'center' }} inputMode="numeric" aria-label="목표 분" value={minutes} onChange={(e) => setMinutes(Math.min(600, Math.max(1, Number(e.target.value.replace(/\D/g, '')) || 1)))} />
+                분
+              </label>
+              <button className="btn sm" aria-label="5분 늘리기" onClick={() => setMinutes((m) => Math.min(600, m + 5))}>+5분</button>
+            </div>
+          </div>
+        )}
         <div className="row" style={{ justifyContent: 'center', gap: 10 }}>
           {!running && <button className="btn primary" style={{ minWidth: 120 }} onClick={start}>{st ? '다시 시작' : '시작'}</button>}
           {running && <button className="btn" style={{ minWidth: 120 }} onClick={pause}>잠시 멈춤</button>}
-          {st && <button className="btn dark" style={{ minWidth: 120 }} onClick={finish}>끝내고 기록</button>}
+          {st && <button className="btn dark" style={{ minWidth: 120 }} onClick={() => finish()}>끝내고 기록</button>}
         </div>
         {saved && <div className="small" style={{ color: 'var(--indigo)' }}>{saved}</div>}
-        <div className="small muted">오늘 기록한 공부 시간 <b style={{ color: 'var(--ink)' }}>{hm(todaySec)}</b></div>
+        <div className="small muted">
+          오늘 공부 시간 <b style={{ color: 'var(--ink)' }}>{hm(todaySec + (st ? Math.min(sec, st.target ?? sec) : 0))}</b>
+          {st && <span className="tiny"> (지금 공부 포함)</span>}
+        </div>
+        <div className="tiny muted" style={{ lineHeight: 1.5 }}>
+          {mode === 'timer' ? '타이머가 0이 되면 알림이 울리고 공부 시간에 자동으로 기록돼요.' : '스톱워치·타이머 모두 돌아가는 동안 공부 시간으로 쌓이고, 끝내면 캘린더에 기록돼요.'}
+        </div>
       </div>
 
-      <StudyRoom seats={seats} now={now} mySec={running ? sec : null} />
+      <StudyRoom seats={seats} now={now} mySec={running ? Math.min(sec, st?.target ?? sec) : null} />
 
       <Link to="/s/calendar" className="card tight between" style={{ color: 'var(--ink)' }}>
         <span className="bold">학습 캘린더에서 기록 보기</span>
