@@ -529,3 +529,17 @@ body.dnd-active, body.dnd-active * { cursor: grabbing !important; user-select: n
   .cf-row { grid-template-columns: 1fr; gap: 6px; }
   .cf-search { justify-self: stretch; grid-row: 1; }
 }
+
+/* 공지를 채팅 탭 안으로 */
+.chat-tabs { display: flex; gap: 4px; padding: 6px 10px; background: #fff; border-bottom: 1px solid var(--line); flex: none; }
+.chat-tabs button { flex: 1; height: 38px; border: none; border-radius: 10px; background: none; color: var(--muted); font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+.chat-tabs button.on { background: var(--indigo-soft); color: var(--navy); }
+.chat-body-scroll { flex: 1; min-height: 0; overflow-y: auto; background: var(--bg); }
+.pinned-bar { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; border: none; border-bottom: 1px solid var(--line); background: var(--orange-soft); color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; flex: none; }
+.pinned-bar .notice-ico { width: 24px; height: 24px; }
+.notice-avatar { background: var(--orange-soft); color: var(--orange); }
+.notice-thread { background: #fffaf6; }
+.notice-panel { display: flex; flex-direction: column; gap: 14px; padding: 16px; }
+.notice-cols { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.notice-cols > .card:first-child { position: sticky; top: 0; }
+@media (max-width: 1000px) { .notice-cols { grid-template-columns: 1fr; } .notice-cols > .card:first-child { position: static; } }

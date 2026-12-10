@@ -246,7 +246,7 @@ export default function StudentHome() {
                 </div>
               ))}
               {newNotices.length > 0 && (
-                <Link to="/s/notices" className="card tight notice-banner">
+                <Link to="/s/chat/notices" className="card tight notice-banner">
                   <span className="notice-ico" aria-hidden="true">{Icon.megaphone(18)}</span>
                   <span className="grow">
                     <span className="tiny bold" style={{ color: 'var(--orange)', display: 'block' }}>새 공지 {newNotices.length > 1 ? `${newNotices.length}개` : ''} · {newNotices[0].class_name}</span>
@@ -255,21 +255,16 @@ export default function StudentHome() {
                   {Icon.next()}
                 </Link>
               )}
-              <div className="quick three">
+              <div className="quick">
                 <Link to="/s/homework" className={hwTodo.length ? 'alert' : ''}>
                   <span className="q-ico">{Icon.camera(20)}</span>
                   <span className="bold">숙제 인증</span>
                   <span className="tiny muted">{hw.length === 0 ? '숙제 없음' : hwTodo.length ? `남은 숙제 ${hwTodo.length}개` : '모두 완료 ✓'}</span>
                 </Link>
-                <Link to="/s/chat">
-                  <span className="q-ico">{Icon.chat(20)}{unreadChat > 0 && <span className="badge">{unreadChat > 99 ? '99+' : unreadChat}</span>}</span>
-                  <span className="bold">선생님 채팅</span>
-                  <span className="tiny muted">{unreadChat ? `새 메시지 ${unreadChat}개` : '1:1 질문하기'}</span>
-                </Link>
-                <Link to="/s/notices">
-                  <span className="q-ico">{Icon.megaphone(20)}{newNotices.length > 0 && <span className="badge">{newNotices.length}</span>}</span>
-                  <span className="bold">반 공지</span>
-                  <span className="tiny muted">{notices.length ? `공지 ${notices.length}개` : '공지 없음'}</span>
+                <Link to={newNotices.length > 0 && unreadChat === 0 ? '/s/chat/notices' : '/s/chat'}>
+                  <span className="q-ico">{Icon.chat(20)}{unreadChat + newNotices.length > 0 && <span className="badge">{unreadChat + newNotices.length > 99 ? '99+' : unreadChat + newNotices.length}</span>}</span>
+                  <span className="bold">채팅 · 공지</span>
+                  <span className="tiny muted">{unreadChat ? `새 메시지 ${unreadChat}개` : newNotices.length ? `새 공지 ${newNotices.length}개` : '선생님께 1:1 질문'}</span>
                 </Link>
               </div>
               <div className="quick">
