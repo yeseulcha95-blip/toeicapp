@@ -157,7 +157,7 @@ export default function TeacherTestEdit() {
         {tab === 'results' && <Results test={test} qs={qs} attempts={attempts} enrolls={enrolls} words={wordMap} />}
 
         <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <button className="btn sm ghost" style={{ color: 'var(--orange)' }} onClick={() => setModal('delete')}>이 테스트 삭제</button>
+          <button className="btn sm ghost" style={{ color: 'var(--red)' }} onClick={() => setModal('delete')}>이 테스트 삭제</button>
         </div>
       </main>
 
@@ -206,7 +206,7 @@ export default function TeacherTestEdit() {
       {modal === 'delete' && (
         <Modal title="테스트 삭제" onClose={() => setModal(null)}>
           <p style={{ lineHeight: 1.6 }}>이 테스트와 학생들의 응시 기록이 모두 지워져요. 문제 은행의 문제는 남아요.</p>
-          <button className="btn orange block" onClick={() => api.deleteTest(test.id).then(() => nav('/t/tests', { replace: true }))}>삭제하기</button>
+          <button className="btn danger-fill block" onClick={() => api.deleteTest(test.id).then(() => nav('/t/tests', { replace: true }))}>삭제하기</button>
           <button className="btn block" onClick={() => setModal(null)}>취소</button>
         </Modal>
       )}

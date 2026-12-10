@@ -141,7 +141,7 @@ export default function TeacherLessons() {
               <span className="small muted grow">{sel.size ? `${sel.size}개 선택` : '체크해서 반에 적용하세요 (Shift+클릭으로 범위 선택)'}</span>
               <button className="btn sm primary" disabled={!sel.size} onClick={() => setModal('apply')}>반에 적용</button>
               {view.kind === 'class' && <button className="btn sm" disabled={!sel.size} onClick={() => run(() => api.unassignLessons([...sel], view.id), '이 반 학생들에게서 내렸어요')}>이 반에서 빼기</button>}
-              <button className="btn sm ghost" style={{ color: 'var(--orange)' }} disabled={!sel.size} onClick={() => setModal('delete')}>삭제</button>
+              <button className="btn sm ghost" style={{ color: 'var(--red)' }} disabled={!sel.size} onClick={() => setModal('delete')}>삭제</button>
               <input type="checkbox" className="big-check" aria-label="보이는 수업 모두 선택" checked={allOn}
                 onChange={(e) => {
                   const s = new Set(sel)
@@ -190,7 +190,7 @@ export default function TeacherLessons() {
       {modal === 'delete' && (
         <Modal title="수업 복습 삭제" onClose={() => setModal(null)}>
           <p style={{ lineHeight: 1.6 }}><b>{selected.map((l) => l.title).join(', ')}</b><br />{selected.length}개 수업과 학생들의 시청·스터디 기록이 모두 지워지고 되돌릴 수 없어요. 다음 달에 다시 쓸 거라면 지우지 말고 ‘이 반에서 빼기’만 해 주세요.</p>
-          <button className="btn orange block" onClick={() => run(async () => { for (const l of selected) await api.deleteLesson(l.id) }, `${selected.length}개 삭제했어요`)}>삭제하기</button>
+          <button className="btn danger-fill block" onClick={() => run(async () => { for (const l of selected) await api.deleteLesson(l.id) }, `${selected.length}개 삭제했어요`)}>삭제하기</button>
           <button className="btn block" onClick={() => setModal(null)}>취소</button>
         </Modal>
       )}

@@ -361,12 +361,12 @@ function RemoveModal({ rows, classes, onClose, onDone }: { rows: Row[]; classes:
         ))}
       </div>
       {lastOnes.length > 0 && (
-        <div className="notice" style={{ background: 'var(--orange-soft)', color: 'var(--ink)' }}>
+        <div className="notice" style={{ background: 'var(--red-soft)', color: 'var(--ink)' }}>
           <b>{lastOnes.map((r) => r.student.name).join(', ')}</b> 학생은 남는 반이 없어서 <b>퇴원</b> 처리돼요. 퇴원하면 학습 기록이 지워지고 회원 정보만 2년간 남아요.
         </div>
       )}
       {err && <div className="error">{err}</div>}
-      <button className="btn orange block" disabled={targets.length === 0 || busy} onClick={go}>
+      <button className="btn danger-fill block" disabled={targets.length === 0 || busy} onClick={go}>
         {busy ? '처리 중…' : `${targets.length}건 빼기`}
       </button>
       <button className="btn block" onClick={onClose}>취소</button>
