@@ -30,7 +30,7 @@ function LessonStatus({ l }: { l: LessonSummary }) {
   const due = dueInfo(l.due, done)
   return (
     <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-      {l.kind !== 'study' && <span className={`chip ${l.attended ? 'red-solid' : ''}`}>{l.attended ? '수업 출석' : '결석'}</span>}
+      {l.kind !== 'study' && <span className={`chip ${l.attended ? 'catt-solid' : ''}`}>{l.attended ? '수업 출석' : '결석'}</span>}
       {l.video_url && <span className={`chip ${l.video?.completed ? 'green' : ''}`}>영상 {l.video?.completed ? '완료' : `${videoPct(l.video?.watched_seconds ?? 0, l.video?.duration ?? 0)}%`}{l.attended && !l.video?.completed ? ' · 선택' : ''}</span>}
       {l.qTotal > 0 && <span className={`chip ${l.qCleared >= l.qTotal ? 'green' : ''}`}>스터디 {l.qCleared}/{l.qTotal}</span>}
       {l.kind !== 'study' && <span className={`chip ${due.tone === 'red' ? 'orange' : due.tone}`}>{due.text}</span>}
