@@ -48,7 +48,7 @@ interface DB {
   session: string | null
 }
 
-const KEY = 'chalyeok-demo-v10'
+const KEY = 'chalyeok-demo-v11'
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 const uuid = () => crypto.randomUUID()
@@ -170,7 +170,7 @@ function demoStage8(): Pick<DB, 'homeworks' | 'hwSubs' | 'chat' | 'chatReads' | 
     ],
     announcements: [
       { id: 'demo-ann-1', class_id: 'demo-class', teacher_id: T, body: '이번 주 금요일 수업은 30분 일찍(18:30) 시작해요. 모의고사 RC 파트를 풀 예정이니 연필과 시계를 챙겨 오세요!', photo: null, pinned: true, created_at: daysAgo(2) },
-      { id: 'demo-ann-2', class_id: 'demo-class', teacher_id: T, body: '숙제 인증 탭이 생겼어요. 숙제를 하고 사진을 찍어 올리면 ‘완료’로 바뀌어요 📸', photo: null, pinned: false, created_at: daysAgo(0.3) },
+      { id: 'demo-ann-2', class_id: 'demo-class', teacher_id: T, body: '숙제는 이제 ‘수업 복습’ 탭 안에 있어요. 숙제를 하고 사진을 찍어 올리면 ‘완료’로 바뀌고 답지가 열려요 📸', photo: null, pinned: false, created_at: daysAgo(0.3) },
       { id: 'demo-ann-3', class_id: 'demo-class-2', teacher_id: T, body: '주말반은 이번 주 토요일 휴강이에요. 일요일에 만나요.', photo: null, pinned: false, created_at: daysAgo(1) },
     ],
     annReads: [
@@ -1461,7 +1461,7 @@ export function createDemoApi(): Api {
       const lessons = await this.myLessons()
       const lockInfo = (h: Homework) => {
         const l = h.lesson_id ? lessons.find((x) => x.id === h.lesson_id) : undefined
-        return { lesson_title: l?.title, locked: !!l && !l.attended && !!l.video_url && !l.video?.completed }
+        return { lesson_title: l?.title, locked: !(db.hwSubs ?? []).some((x) => x.homework_id === h.id && x.student_id === id) && !!l && !l.attended && !!l.video_url && !l.video?.completed }
       }
       return (db.homeworks ?? [])
         .filter((h) => cls.includes(h.class_id))

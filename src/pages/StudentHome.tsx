@@ -145,6 +145,7 @@ export default function StudentHome() {
   const today = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' })
   const attended = !!att?.includes(todayKst)
   const hwTodo = hw.filter((h) => !h.submission || h.submission.status === 'redo')
+  const lessonTodo = lessons.filter((l) => !lessonDone(l)).length
   const newNotices = notices.filter((a) => !a.read)
 
   // 수업 출석: 오늘 수업이 있는 반 (수업 날짜를 아직 안 정한 반은 언제든)
@@ -267,10 +268,10 @@ export default function StudentHome() {
                 </Link>
               )}
               <div className="quick">
-                <Link to="/s/homework" className={hwTodo.length ? 'alert' : ''}>
-                  <span className="q-ico">{Icon.camera(20)}</span>
-                  <span className="bold">숙제 인증</span>
-                  <span className="tiny muted">{hw.length === 0 ? '숙제 없음' : hwTodo.length ? `남은 숙제 ${hwTodo.length}개` : '모두 완료 ✓'}</span>
+                <Link to="/s/lessons" className={hwTodo.length || lessonTodo ? 'alert' : ''}>
+                  <span className="q-ico">{Icon.book(20)}</span>
+                  <span className="bold">수업 복습</span>
+                  <span className="tiny muted">{hwTodo.length ? `남은 숙제 ${hwTodo.length}개` : lessonTodo ? `남은 복습 ${lessonTodo}개` : lessons.length || hw.length ? '모두 완료 ✓' : '영상 · 숙제 · 답지'}</span>
                 </Link>
                 <Link to={newNotices.length > 0 && unreadChat === 0 ? '/s/chat/notices' : '/s/chat'}>
                   <span className="q-ico">{Icon.chat(20)}{unreadChat + newNotices.length > 0 && <span className="badge">{unreadChat + newNotices.length > 99 ? '99+' : unreadChat + newNotices.length}</span>}</span>
@@ -335,7 +336,7 @@ export default function StudentHome() {
               <Link to="/s/lessons" className={`card stack ${urgent.length ? 'reminder' : ''}`} style={{ color: 'var(--ink)', gap: 8 }}>
                 <div className="between">
                   <span className="small bold" style={{ color: 'var(--indigo)' }}>수업 복습</span>
-                  <span className="tiny muted">남은 복습 {todo.length}개 ›</span>
+                  <span className="tiny muted">남은 복습 {todo.length}개{hwTodo.length ? ` · 숙제 ${hwTodo.length}개` : ''} ›</span>
                 </div>
                 {urgent.length > 0 ? (
                   urgent.slice(0, 2).map((l) => {

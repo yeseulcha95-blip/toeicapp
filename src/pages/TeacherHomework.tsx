@@ -42,7 +42,7 @@ export default function TeacherHomework() {
         <div className="between" style={{ alignItems: 'flex-end' }}>
           <div>
             <h1 style={{ fontSize: 26, fontWeight: 800 }}>숙제 인증</h1>
-            <div className="small muted">숙제를 내면 학생이 사진으로 인증해요. 인증하면 학생 화면에 ‘완료’가 뜨고, 답지를 올려 두었다면 바로 열려요.</div>
+            <div className="small muted">숙제를 내면 학생이 앱의 ‘수업 복습’ 탭에서 숙제를 보고 사진으로 인증해요. 인증하면 학생 화면에 ‘완료’가 뜨고, 답지를 올려 두었다면 바로 열려요.</div>
           </div>
           <button className="btn primary" onClick={() => setCreating(true)} disabled={classes.length === 0}>{Icon.plus()} 숙제 내기</button>
         </div>

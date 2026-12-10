@@ -24,7 +24,6 @@ import TeacherReport from './pages/TeacherReport'
 import TeacherLessons, { TeacherLessonEdit } from './pages/TeacherLessons'
 import StudentLessons, { StudentLesson } from './pages/StudentLessons'
 import LessonStudy from './pages/LessonStudy'
-import StudentHomework from './pages/StudentHomework'
 import StudentChat from './pages/StudentChat'
 import TeacherHomework, { TeacherHomeworkDetail } from './pages/TeacherHomework'
 import TeacherChat from './pages/TeacherChat'
@@ -73,7 +72,7 @@ export default function App() {
           <Route path="/t/lessons" element={<RequireLogin role="teacher"><TeacherLessons /></RequireLogin>} />
           <Route path="/t/lessons/:id" element={<RequireLogin role="teacher"><TeacherLessonEdit /></RequireLogin>} />
           <Route path="/t/bank" element={<RequireLogin role="teacher"><TeacherBank /></RequireLogin>} />
-          <Route path="/s/homework" element={<RequireLogin><StudentHomework /></RequireLogin>} />
+          <Route path="/s/homework" element={<Navigate to="/s/lessons" replace />} />
           <Route path="/s/chat/:id?" element={<RequireLogin><StudentChat /></RequireLogin>} />
           <Route path="/s/notices" element={<Navigate to="/s/chat/notices" replace />} />
           <Route path="/t/homework" element={<RequireLogin role="teacher"><TeacherHomework /></RequireLogin>} />
