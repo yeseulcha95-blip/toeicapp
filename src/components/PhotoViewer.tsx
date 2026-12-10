@@ -17,7 +17,7 @@ export function PhotoViewer({ urls, start = 0, onClose }: { urls: string[]; star
     <div className="photo-viewer" role="dialog" aria-modal="true" aria-label="사진 크게 보기" onClick={onClose}>
       <div className="pv-top" onClick={(e) => e.stopPropagation()}>
         <span>{urls.length > 1 ? `${i + 1} / ${urls.length}` : ''}</span>
-        <a className="pv-btn" href={urls[i]} target="_blank" rel="noreferrer" download>원본 열기</a>
+        <a className="pv-btn" href={urls[i]} target="_blank" rel="noreferrer">원본 열기</a>
         <button className="icon-btn" aria-label="닫기" style={{ color: '#fff' }} onClick={onClose}>{Icon.close()}</button>
       </div>
       <img src={urls[i]} alt={`사진 ${i + 1}`} onClick={(e) => e.stopPropagation()} />
