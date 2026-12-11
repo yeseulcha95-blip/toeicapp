@@ -17,7 +17,11 @@ interface TimerState {
   target?: number // 타이머 목표 초
 }
 const MIN_KEY = 'chalyeok-timer-min'
-const PRESETS = [25, 50, 90]
+const PRESETS = [
+  { min: 10, note: '(part5, part6)' },
+  { min: 20, note: '(part5+6)' },
+  { min: 54, note: '(part7)' },
+]
 
 function loadMin() {
   try {
@@ -241,8 +245,16 @@ export default function StudyTimer() {
         {mode === 'timer' && !st && (
           <div className="stack" style={{ gap: 10, alignItems: 'center' }}>
             <div className="row" style={{ gap: 8, justifyContent: 'center' }}>
-              {PRESETS.map((m) => (
-                <button key={m} className={`btn sm ${minutes === m ? 'primary' : ''}`} onClick={() => setMinutes(m)}>{m}분</button>
+              {PRESETS.map((p) => (
+                <button
+                  key={p.min}
+                  className={`btn sm ${minutes === p.min ? 'primary' : ''}`}
+                  style={{ flexDirection: 'column', gap: 1, height: 'auto', minWidth: 84, padding: '6px 10px', lineHeight: 1.2 }}
+                  onClick={() => setMinutes(p.min)}
+                >
+                  <span>{p.min}분</span>
+                  <span style={{ fontSize: 10.5, fontWeight: 500, opacity: 0.75 }}>{p.note}</span>
+                </button>
               ))}
             </div>
             <div className="row" style={{ gap: 8, justifyContent: 'center' }}>
