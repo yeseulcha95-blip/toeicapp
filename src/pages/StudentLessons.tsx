@@ -101,21 +101,22 @@ export default function StudentLessons() {
       {shown.map((l) => {
         const lh = hwOf(l.id)
         return (
-          <Link key={l.id} to={`/s/lessons/${l.id}`} className="card stack" style={{ color: 'var(--ink)', gap: 8 }}>
-            <div className="between">
-              <span className="tiny muted">{lessonDateLabel(l.lesson_date)}</span>
-              {l.kind !== 'study' && done(l) && <span className="chip green">복습 완료</span>}
-            </div>
-            <b style={{ fontSize: 16 }}>{l.title}</b>
-            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <div key={l.id} className="card stack lesson-card" style={{ gap: 10 }}>
+            <Link to={`/s/lessons/${l.id}`} className="stack" style={{ color: 'var(--ink)', gap: 8 }}>
+              <div className="between">
+                <span className="tiny muted">{lessonDateLabel(l.lesson_date)}</span>
+                {l.kind !== 'study' && done(l) && <span className="chip green">복습 완료</span>}
+              </div>
+              <b style={{ fontSize: 16 }}>{l.title}</b>
               <LessonStatus l={l} />
-              {lh.length > 0 && (
-                <span className={`chip ${lh.every(hwIsDone) ? 'green' : lh.some((h) => h.locked) ? '' : 'orange'}`}>
-                  숙제 {lh.every(hwIsDone) ? '인증 완료' : lh.some((h) => h.locked) ? '🔒 잠김' : `인증 전 ${lh.filter((h) => !hwIsDone(h)).length}개`}
-                </span>
-              )}
-            </div>
-          </Link>
+            </Link>
+            {/* 이 수업에 연결된 숙제 (교재 숙제 등): 눌러서 사진으로 인증 */}
+            {lh.length > 0 && (
+              <div className="stack lesson-hw" style={{ gap: 8 }}>
+                {lh.map((h) => <HomeworkRow key={h.id} h={h} onOpen={setOpen} showLesson={false} />)}
+              </div>
+            )}
+          </div>
         )
       })}
       {open && <HomeworkSheet hw={open} onClose={() => setOpen(null)} onDone={load} preview={user?.role === 'teacher'} />}

@@ -10,6 +10,7 @@ import { Linkify } from './StudentLessons'
 import { HwBadge, hwDue } from './StudentHomework'
 import { AnswerKeyEditor, AnswerKeyView } from '../components/AnswerKey'
 import { errMsg, classLabel } from '../lib/util'
+import { dayNo } from '../lib/lesson'
 
 /** 오늘 밤 10시 (한국 시간) → 마감 기본값 */
 function defaultDue() {
@@ -58,7 +59,7 @@ export default function TeacherHomework() {
                   const waiting = h.submitted - h.checked - h.redo
                   return (
                     <tr key={h.id} style={{ cursor: 'pointer' }} onClick={() => nav(`/t/homework/${h.id}`)}>
-                      <td className="bold"><Link to={`/t/homework/${h.id}`}>{h.title}</Link>{h.has_answer && <span className="chip indigo" style={{ marginLeft: 6, fontSize: 11, padding: '1px 7px' }}>답지</span>}{h.lesson_id && <span className="chip orange" style={{ marginLeft: 6, fontSize: 11, padding: '1px 7px' }}>복습숙제</span>}</td>
+                      <td className="bold"><Link to={`/t/homework/${h.id}`}>{h.title}</Link>{h.has_answer && <span className="chip indigo" style={{ marginLeft: 6, fontSize: 11, padding: '1px 7px' }}>답지</span>}{h.lesson_id && <span className="chip indigo" style={{ marginLeft: 6, fontSize: 11, padding: '1px 7px' }}>수업 복습 안</span>}</td>
                       <td className="muted">{classLabel(classes.find((c) => c.id === h.class_id), h.class_name)}</td>
                       <td className={due.late ? 'muted' : ''}>{due.text}</td>
                       <td>
@@ -94,9 +95,20 @@ function HomeworkForm({ classes, initial, openAnswer, onClose, onDone }: { class
   const [answerOpen, setAnswerOpen] = useState(!!initial?.has_answer || !!openAnswer)
   const [lessons, setLessons] = useState<Lesson[]>([])
   const [lessonId, setLessonId] = useState<string>(initial?.lesson_id ?? '')
+  // 선생님이 직접 고르기 전에는 제목의 Day 번호로 수업을 자동으로 골라요 ('Day1 교재 숙제' → 'Day1 수업 복습')
+  const [lessonTouched, setLessonTouched] = useState(!!initial?.lesson_id)
+  const [autoPicked, setAutoPicked] = useState(false)
   useEffect(() => {
     api.listLessons().then((l) => setLessons(l.filter((x) => x.kind !== 'study'))).catch(() => {})
   }, [])
+  useEffect(() => {
+    if (lessonTouched) return
+    const n = dayNo(title)
+    const same = n == null ? [] : lessons.filter((l) => dayNo(l.title) === n)
+    const pick = same.find((l) => l.assigns?.some((a) => cls.has(a.class_id))) ?? same[0]
+    setLessonId(pick?.id ?? '')
+    setAutoPicked(!!pick)
+  }, [title, lessons, cls, lessonTouched])
 
   // 고칠 때는 올려 둔 답지 불러오기
   useEffect(() => {
@@ -151,12 +163,13 @@ function HomeworkForm({ classes, initial, openAnswer, onClose, onDone }: { class
       <div className="field"><label htmlFor="ht">제목</label><input id="ht" className="input" maxLength={80} value={title} placeholder="예: Day 3 단어 3번씩 쓰기" onChange={(e) => setTitle(e.target.value)} /></div>
       <div className="field"><label htmlFor="hb">설명 (선택)</label><textarea id="hb" className="input" style={{ height: 96, padding: 12, resize: 'vertical' }} maxLength={2000} value={body} placeholder="무엇을 해서 어떤 사진을 올리면 되는지 적어 주세요." onChange={(e) => setBody(e.target.value)} /></div>
       <div className="field">
-        <label htmlFor="hl">수업 복습숙제로 연결 (선택)</label>
-        <select id="hl" className="input" value={lessonId} onChange={(e) => setLessonId(e.target.value)}>
+        <label htmlFor="hl">어느 수업 복습에 넣을까요? (선택)</label>
+        <select id="hl" className="input" value={lessonId} onChange={(e) => { setLessonId(e.target.value); setLessonTouched(true); setAutoPicked(false) }}>
           <option value="">연결 안 함 (모두에게 바로 열림)</option>
           {lessons.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
         </select>
-        <span className="hint">연결하면 그 수업에 출석한 학생은 바로 열리고, 결석한 학생은 수업 영상을 끝까지 봐야 열려요.</span>
+        {autoPicked && lessonId && <span className="hint" style={{ color: 'var(--indigo)' }}>제목의 Day 번호를 보고 골랐어요. 다른 수업이면 바꿔 주세요.</span>}
+        <span className="hint">고르면 학생 화면에서 그 수업 복습 안에 숙제가 들어가요. 수업에 출석한 학생은 바로 열리고, 결석한 학생은 수업 영상을 끝까지 봐야 열려요.</span>
       </div>
       <div className="field">
         <label htmlFor="hd">마감 (선택)</label>

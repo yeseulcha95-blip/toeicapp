@@ -29,3 +29,9 @@ export function videoPct(watched: number, duration: number) {
   if (!duration) return 0
   return Math.min(100, Math.round((watched / (duration * 0.9)) * 100))
 }
+
+/** 제목 안의 Day 번호 ('Day1 교재 숙제', 'Day 1 수업 복습' → 1). 없으면 null */
+export function dayNo(title: string): number | null {
+  const m = /day\s*0*(\d+)/i.exec(title)
+  return m ? Number(m[1]) : null
+}
