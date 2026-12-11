@@ -2,9 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useSession } from '../lib/session'
-import type { Announcement, Attempt, ClassAttendance, ClassDay, Enrollment, MyHomework, LessonSummary, Progress, TermArchive, TermReset, Test, Word } from '../lib/types'
-import { dueInfo, lessonDone } from '../lib/lesson'
-import { studentTestState } from './StudentTest'
+import type { Announcement, ClassAttendance, ClassDay, Enrollment, MyHomework, LessonSummary, Progress, TermArchive, TermReset, Word } from '../lib/types'
+import { lessonDone } from '../lib/lesson'
 import { Bar, Icon } from '../components/ui'
 import { StudyStart } from '../components/StudyStart'
 import { JoinForm } from './Join'
@@ -47,8 +46,6 @@ export default function StudentHome() {
   const [progress, setProgress] = useState<Progress[]>([])
   const [err, setErr] = useState('')
   const [tick, setTick] = useState(0)
-  const [tests, setTests] = useState<Test[]>([])
-  const [attempts, setAttempts] = useState<Attempt[]>([])
   const [att, setAtt] = useState<string[] | null>(null)
   const [todaySec, setTodaySec] = useState(0)
   const [checking, setChecking] = useState<string | null>(null)
@@ -86,10 +83,6 @@ export default function StudentHome() {
         setWords(w)
         setProgress(p)
         if (user?.role === 'student') {
-          const [t, a] = await Promise.all([api.myTests(), api.myAttempts()])
-          if (!alive) return
-          setTests(t)
-          setAttempts(a)
           // 앱 출석: 앱에 들어오면 버튼 없이 자동으로
           if (e.some((x) => x.status === 'active')) await api.checkIn().catch(() => null)
           const [at, logs, cd, ca] = await Promise.all([
@@ -151,7 +144,6 @@ export default function StudentHome() {
   const pending = enrolls?.filter((e) => e.status === 'pending') ?? []
   const canStudy = isTeacher || active.length > 0
   const totalKnown = days.reduce((s, [, d]) => s + d.known, 0)
-  const wrongNote = progress.filter((p) => p.in_wrong_note).length
   const todayDay = todaysDay(ws, todayKst)
   const todayTest = todayDay != null ? wordTestState(sessions, todayDay, since) : null
   const cont = lastDay() ?? todayDay ?? 1
@@ -296,11 +288,11 @@ export default function StudentHome() {
                 </Link>
               )}
               <div className="quick three">
-                <a href="#wordbook" onClick={(ev) => { ev.preventDefault(); document.getElementById('wordbook')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>
+                <Link to="/s/words">
                   <span className="q-ico">{Icon.cards(20)}</span>
                   <span className="bold">단어장</span>
                   <span className="tiny muted">외운 단어 {totalKnown}개</span>
-                </a>
+                </Link>
                 <Link to="/s/lessons" className={hwTodo.length || reviewTodo ? 'alert' : ''}>
                   <span className="q-ico">{Icon.book(20)}</span>
                   <span className="bold">수업 복습</span>
@@ -366,85 +358,6 @@ export default function StudentHome() {
             <Link to={`/s/day/${cont}/cards`} className="btn dark block">암기카드 이어서 하기</Link>
           </div>
 
-          {lessons.length > 0 && (() => {
-            const todo = lessons.filter((l) => !lessonDone(l))
-            const urgent = todo
-              .filter((l) => l.due && Date.parse(l.due) - Date.now() < 72 * 3600000)
-              .sort((a, b) => Date.parse(a.due!) - Date.parse(b.due!))
-            return (
-              <Link to="/s/lessons" className={`card stack ${urgent.length ? 'reminder' : ''}`} style={{ color: 'var(--ink)', gap: 8 }}>
-                <div className="between">
-                  <span className="small bold" style={{ color: 'var(--indigo)' }}>수업 복습</span>
-                  <span className="tiny muted">남은 복습 {todo.length}개{hwTodo.length ? ` · 숙제 ${hwTodo.length}개` : ''} ›</span>
-                </div>
-                {urgent.length > 0 ? (
-                  urgent.slice(0, 2).map((l) => {
-                    const d = dueInfo(l.due, false)
-                    return (
-                      <div key={l.id} className="between" style={{ gap: 8 }}>
-                        <span className="bold" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.title}</span>
-                        <span className={`chip ${d.tone === 'red' ? 'red' : 'orange'}`}>{d.text.split(' · ')[0]}</span>
-                      </div>
-                    )
-                  })
-                ) : (
-                  <span className="small muted">{todo.length ? `최근 수업: ${todo[0].title}` : '모든 수업 복습을 끝냈어요 👏'}</span>
-                )}
-              </Link>
-            )
-          })()}
-
-          {tests.length > 0 && (
-            <div className="card stack" style={{ gap: 10 }}>
-              <span className="small bold" style={{ color: 'var(--orange)' }}>선생님 테스트 · 단어 보너스</span>
-              {tests.map((t) => {
-                const mine = attempts.filter((a) => a.test_id === t.id)
-                const st = studentTestState(t, mine)
-                const best = mine.reduce((m, a) => Math.max(m, a.score), -1)
-                return (
-                  <Link key={t.id} to={`/s/tests/${t.id}`} className="between" style={{ color: 'var(--ink)', minHeight: 44 }}>
-                    <span>
-                      <span className="bold" style={{ display: 'block' }}>{t.bonus_day != null && <span style={{ color: 'var(--orange)' }}>{Icon.gift(14)} </span>}{t.title}</span>
-                      <span className="tiny muted">{t.end_at ? `마감 ${new Date(t.end_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : '마감 없음'}{best >= 0 ? ` · 최고 ${best}/${mine[0].total}` : ''}</span>
-                    </span>
-                    <span className={`chip ${st.open ? 'orange' : ''}`}>{st.label}</span>
-                  </Link>
-                )
-              })}
-            </div>
-          )}
-
-          <Link to="/s/day/wrong" className="card tight between" style={{ color: 'var(--ink)' }}>
-            <span>
-              <span className="bold" style={{ display: 'block' }}>오답노트</span>
-              <span className="tiny muted">테스트에서 틀린 단어를 모아 다시 학습해요</span>
-            </span>
-            <span className="row">
-              <span className={`chip ${wrongNote ? 'orange' : ''}`}>{wrongNote}개</span>
-              {Icon.next()}
-            </span>
-          </Link>
-
-          <div className="between" id="wordbook" style={{ scrollMarginTop: 16 }}>
-            <h2 style={{ fontSize: 17, fontWeight: 800 }}>단어장</h2>
-            <span className="tiny muted">Day를 눌러 단어를 확인하세요</span>
-          </div>
-          {api.mode === 'demo' && <p className="tiny muted">체험 모드에는 Day 1만 들어 있어요. 서버를 연결하면 Day 1~20 전체(1,612단어)가 보여요.</p>}
-          <div className="day-grid">
-            {days.map(([d, s]) => {
-              const pct = Math.round((s.known / s.total) * 100)
-              return (
-                <Link key={d} to={`/s/day/${d}`} className={`day-tile ${pct === 100 ? 'done' : ''}`}>
-                  <div className="between">
-                    <span className="n">Day {d}</span>
-                    {pct === 100 && <span className="chip indigo">완료</span>}
-                  </div>
-                  <span className="tiny muted">{s.known} / {s.total} 외움</span>
-                  <Bar value={pct} thin />
-                </Link>
-              )
-            })}
-          </div>
         </>
       )}
       {enrolls && canStudy && days.length === 0 && (
