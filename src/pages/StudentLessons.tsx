@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import type { LessonSummary, MyHomework } from '../lib/types'
 import { ExplainBlock } from '../components/Explain'
@@ -58,7 +58,8 @@ export default function StudentLessons() {
   useEffect(() => {
     load()
   }, [load])
-  const [tab, setTab] = useState<'lesson' | 'study'>('lesson')
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<'lesson' | 'study'>(params.get('tab') === 'study' ? 'study' : 'lesson')
   const all = list ?? []
   const studies = all.filter((l) => l.kind === 'study')
   const shown = all.filter((l) => (tab === 'study' ? l.kind === 'study' : l.kind !== 'study'))
@@ -96,6 +97,7 @@ export default function StudentLessons() {
         </div>
       )}
       {list && tab === 'study' && <div className="small muted">현장에서 시간 재고 푼 가로 풀기 문제의 해설이에요.</div>}
+      {list && tab === 'study' && studies.length === 0 && <div className="notice">아직 선생님이 올린 스터디가 없어요.</div>}
       {shown.map((l) => {
         const lh = hwOf(l.id)
         return (
