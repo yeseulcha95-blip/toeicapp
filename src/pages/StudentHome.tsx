@@ -206,18 +206,22 @@ export default function StudentHome() {
           {classToday.map(({ e, open, isDay, done }) => (
             <div key={e.id} className="class-pair">
               <div className="card myclass">
-                <div className="tiny muted">내 반</div>
-                <div className="bold myclass-name">{e.class?.name}</div>
-                {e.class?.schedule && <span className="chip indigo" style={{ alignSelf: 'flex-start' }}>{e.class.schedule}</span>}
+                <div className="pair-text">
+                  <div className="tiny muted">내 반</div>
+                  <div className="bold myclass-name">{e.class?.name}</div>
+                </div>
+                {e.class?.schedule && <span className="chip indigo pair-side">{e.class.schedule}</span>}
               </div>
               {att && canStudy && days.length > 0 ? (
                 <div className={`card class-att half ${open || done ? '' : 'off'}`}>
-                  <div className="tiny muted">{done ? '오늘 수업에 왔어요' : !open ? '오늘은 수업 없는 날' : isDay ? '오늘은 수업 날이에요' : '수업에 오면 눌러요'}</div>
-                  <div className="bold">수업 출석</div>
+                  <div className="pair-text">
+                    <div className="tiny muted">{done ? '오늘 수업에 왔어요' : !open ? '오늘은 수업 없는 날' : isDay ? '오늘은 수업 날이에요' : '수업에 오면 눌러요'}</div>
+                    <div className="bold">수업 출석</div>
+                  </div>
                   {done ? (
-                    <span className="chip catt-solid">수업 출석 완료</span>
+                    <span className="chip catt-solid pair-side">수업 출석<br />완료</span>
                   ) : (
-                    <button className={`btn sm catt ${open ? '' : 'off'}`} onClick={() => classCheckIn(e.class_id)} disabled={!open || checking === e.class_id}>수업 출석</button>
+                    <button className={`btn sm catt pair-side ${open ? '' : 'off'}`} onClick={() => classCheckIn(e.class_id)} disabled={!open || checking === e.class_id}>수업<br />출석</button>
                   )}
                 </div>
               ) : <div />}

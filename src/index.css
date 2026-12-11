@@ -623,9 +623,17 @@ div.answer-file { cursor: default; }
 .timer-row .study-start { flex: none; width: 46%; min-height: 64px; padding: 10px 12px; border-radius: 12px; }
 /* 학생 홈: 내 반 · 수업 출석 두 칸 나란히 */
 .class-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.class-pair > .card { display: flex; flex-direction: column; gap: 4px; padding: 14px; margin: 0; }
-.myclass-name { word-break: keep-all; line-height: 1.35; flex: 1; }
-.class-pair .chip.catt-solid, .class-pair .btn.catt { align-self: stretch; justify-content: center; margin-top: 6px; }
+.class-pair > .card { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 14px 12px 14px 14px; margin: 0; }
+.class-pair .pair-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; word-break: keep-all; }
+.class-pair .pair-side { flex: none; white-space: normal; text-align: center; line-height: 1.25; justify-content: center; max-width: 84px; }
+.class-pair .btn.pair-side { height: auto; min-height: 44px; padding: 6px 10px; }
+.class-pair .chip.catt-solid.pair-side { padding: 6px 8px; font-size: 12px; border-radius: 8px; }
+.myclass-name { word-break: keep-all; line-height: 1.35; }
 .class-att.half.off { background: #f7f8fa; border-left-color: #c9cdd8; }
 .class-att.half.off .bold { color: var(--muted); }
 
+.class-pair .chip.pair-side { font-size: 11px; padding: 4px 6px; max-width: 62px; }
+.class-pair .btn.pair-side { font-size: 13px; padding: 6px 8px; max-width: 70px; }
+.class-pair .chip.catt-solid.pair-side { font-size: 11px; max-width: 70px; }
+.class-pair .myclass-name { font-size: 15px; }
+.class-pair .class-att .bold { font-size: 15px; }
