@@ -615,3 +615,28 @@ div.answer-file { cursor: default; }
 .study-start button { height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.7); background: rgba(255,255,255,.18); color: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .study-start.paused button { border-color: var(--orange); background: #fff; }
 .study-start button:disabled { opacity: .6; }
+
+/* 학생 홈: 위쪽 채팅·공지 버튼 */
+.chat-pill { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px 0 10px; border-radius: 22px; background: var(--indigo-soft); color: var(--navy); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.chat-pill .chat-emoji { font-size: 20px; line-height: 1; }
+.chat-pill .badge { position: absolute; top: -4px; right: -4px; box-shadow: 0 0 0 2px #fff; }
+
+/* 학생 홈: 내 반 + 수업 출석 한 카드 */
+.class-card { display: flex; flex-direction: column; gap: 12px; border-left: 4px solid var(--att-class); }
+.class-card-att { padding-top: 12px; border-top: 1px solid var(--line); gap: 10px; }
+.class-card.off { border-left-color: #c9cdd8; }
+.class-card.off .class-card-att .bold { color: var(--muted); }
+
+/* 학생 홈: 단어장 · 수업 복습 · 스터디 탭 */
+.home-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: var(--indigo-soft); border-radius: 14px; padding: 4px; margin-top: 4px; }
+.home-tabs button { position: relative; height: 46px; border: none; border-radius: 10px; background: none; font-size: 15px; font-weight: 700; color: var(--navy); opacity: .7; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; padding: 0 4px; }
+.home-tabs button.on { background: var(--indigo); color: #fff; opacity: 1; box-shadow: 0 2px 6px rgba(57,73,171,.25); }
+.home-tabs .badge { margin-left: 2px; }
+.badge.blue { background: var(--navy); }
+.home-tabs button.on .badge.blue { background: #fff; color: var(--indigo); }
+.home-head { flex-wrap: nowrap; }
+@media (max-width: 400px) {
+  .chat-pill { width: 44px; padding: 0; justify-content: center; }
+  .chat-pill .chat-label { display: none; }
+  .chat-pill .chat-emoji { font-size: 22px; }
+}
