@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { GripIcon, useDragReorder } from '../lib/dragReorder'
-import type { ClassRow, Enrollment, Lesson, LessonAssign, LessonExtension, Question, StudyProgressRow, VideoProgress, Word } from '../lib/types'
+import type { ClassRow, Enrollment, HomeworkSummary, Lesson, LessonAssign, LessonExtension, Question, StudyProgressRow, VideoProgress, Word } from '../lib/types'
 import { ExplainEditor, type EditPhoto } from '../components/Explain'
 import { TeacherHeader } from './TeacherHome'
 import { BankPicker, fromLocal, toLocal } from './TeacherTestEdit'
@@ -10,7 +10,7 @@ import { Bar, Icon, Modal, useToast } from '../components/ui'
 import { QuestionCard } from '../components/QuestionUI'
 import { VideoPlayer, isVideoFile, mmss, youtubeId } from '../components/VideoPlayer'
 import { lessonDateLabel } from './StudentLessons'
-import { videoPct } from '../lib/lesson'
+import { dayNo, videoPct } from '../lib/lesson'
 import { errMsg, kstDate, shortDate, classLabel } from '../lib/util'
 
 type View = { kind: 'all' } | { kind: 'unassigned' } | { kind: 'class'; id: string }
@@ -294,6 +294,7 @@ export function TeacherLessonEdit() {
   const [applying, setApplying] = useState(false)
   const [err, setErr] = useState('')
   const [dirty, setDirty] = useState(false)
+  const [hws, setHws] = useState<HomeworkSummary[]>([])
   const [photos, setPhotosRaw] = useState<EditPhoto[]>([])
   const setPhotos = (f: (p: EditPhoto[]) => EditPhoto[]) => { setPhotosRaw(f); setDirty(true) }
 
@@ -311,6 +312,7 @@ export function TeacherLessonEdit() {
       setBank(b)
       setWords(w)
       setDirty(false)
+      api.listHomework().then(setHws).catch(() => {})
     } catch (e) {
       setErr(errMsg(e))
     }
@@ -404,8 +406,19 @@ export function TeacherLessonEdit() {
               </div>
               {lesson.video_url.trim() && (yt || isVideoFile(lesson.video_url)) && <VideoPlayer url={lesson.video_url} startAt={0} onProgress={() => {}} />}
               <ExplainEditor label={lesson.kind === 'study' ? '해설 사진 (가로 풀기 해설지 등)' : '자료 사진 (선택)'} photos={photos} setPhotos={setPhotos} />
-              {lesson.kind !== 'study' && <span className="tiny muted" style={{ lineHeight: 1.5 }}>수업에 출석한 학생은 복습숙제가 바로 열리고, 결석한 학생은 이 영상을 끝까지 봐야 열려요. 숙제는 ‘숙제’ 메뉴에서 이 수업을 골라 내 주세요.</span>}
             </section>
+            {lesson.kind !== 'study' && (
+              <LessonHomework lesson={lesson} hws={hws} cname={cname}
+                onLink={async (hid, on) => {
+                  try {
+                    await api.updateHomework(hid, { lesson_id: on ? lesson.id : null })
+                    setHws((x) => x.map((h) => (h.id === hid ? { ...h, lesson_id: on ? lesson.id : null } : h)))
+                    toast.show(on ? '수업 복습 안에 넣었어요' : '수업 복습에서 뺐어요')
+                  } catch (e) {
+                    setErr(errMsg(e))
+                  }
+                }} />
+            )}
             <section className="card stack">
               <div className="between">
                 <b>적용된 반 {assigns.length}개</b>
@@ -435,10 +448,10 @@ export function TeacherLessonEdit() {
             </section>
             <section className="card stack">
               <div className="between">
-                <b>스터디 문제 {qs.length}개</b>
+                <b>{lesson.kind === 'study' ? '스터디 문제' : '복습 보너스 문제 (선택)'} {qs.length}개</b>
                 <button className="btn sm" onClick={() => setPicking(true)}>+ 문제 은행에서 추가</button>
               </div>
-              <p className="tiny muted" style={{ lineHeight: 1.5 }}>학생은 틀린 문제를 반복해서 풀고, 문제마다 2번 연속 맞히면 통과해요.</p>
+              <p className="tiny muted" style={{ lineHeight: 1.5 }}>{lesson.kind === 'study' ? '' : '학생이 원하면 풀어 보는 선택 문제예요. 안 풀어도 복습 완료에 영향이 없어요. '}학생은 틀린 문제를 반복해서 풀고, 문제마다 2번 연속 맞히면 통과해요. 다 고른 뒤 ‘저장’을 눌러 주세요.</p>
               {qs.length === 0 && <div className="empty">문제 은행에서 이번 수업에 맞는 문제를 골라 주세요.</div>}
               {qs.map((q, i) => (
                 <QuestionCard key={q.id} q={q} n={i + 1} words={wordMap} actions={<button className="btn sm ghost" onClick={() => { setQs(qs.filter((x) => x.id !== q.id)); setDirty(true) }}>빼기</button>} />
@@ -521,7 +534,7 @@ function StudentsTab({ lesson, students, cname, multi, qCount, video, study, ext
       </div>
       <div className="table-wrap">
         <table className="list">
-          <thead><tr><th>이름</th>{multi && <th>반</th>}{lesson.video_url && <><th>영상 시청</th><th>본 시간</th></>}{qCount > 0 && <th>스터디</th>}<th>마감</th><th /></tr></thead>
+          <thead><tr><th>이름</th>{multi && <th>반</th>}{lesson.video_url && <><th>영상 시청</th><th>본 시간</th></>}{qCount > 0 && <th>{lesson.kind === 'study' ? '스터디' : '보너스 문제'}</th>}<th>마감</th><th /></tr></thead>
           <tbody>
             {rows.map(({ e, a, v, sc, tries, x, due, late }) => (
               <tr key={e.id}>
@@ -572,6 +585,57 @@ function StudentsTab({ lesson, students, cname, multi, qCount, video, study, ext
         </table>
         {rows.length === 0 && <div className="empty">적용된 반에 재원생이 없어요. ‘수업 내용’ 탭에서 반에 적용해 주세요.</div>}
       </div>
+    </section>
+  )
+}
+
+/** 이 수업 복습 안에 들어가는 숙제 (교재 숙제 등). 학생은 수업 복습 안에서 사진으로 인증해요 */
+function LessonHomework({ lesson, hws, cname, onLink }: { lesson: Lesson; hws: HomeworkSummary[]; cname: (id: string) => string; onLink: (hid: string, on: boolean) => void }) {
+  const nav = useNavigate()
+  const [pick, setPick] = useState('')
+  const inside = hws.filter((h) => h.lesson_id === lesson.id)
+  const classIds = new Set((lesson.assigns ?? []).map((a) => a.class_id))
+  const n = dayNo(lesson.title)
+  // 아직 어느 수업에도 안 들어간 숙제. 같은 Day 번호인 숙제를 먼저 보여요
+  const free = hws
+    .filter((h) => !h.lesson_id && (classIds.size === 0 || classIds.has(h.class_id)))
+    .sort((a, b) => Number(n != null && dayNo(b.title) === n) - Number(n != null && dayNo(a.title) === n))
+  const suggest = free.filter((h) => n != null && dayNo(h.title) === n)
+  return (
+    <section className="card stack">
+      <div className="between">
+        <b>이 수업의 숙제 {inside.length}개</b>
+        <button className="btn sm" onClick={() => nav('/t/homework')}>+ 새 숙제 내기</button>
+      </div>
+      <p className="tiny muted" style={{ lineHeight: 1.5 }}>여기 넣은 숙제(교재 숙제 등)는 학생 화면의 이 수업 복습 안에 보여요. 학생은 사진을 찍어 인증하고, 인증하면 답지가 열려요. 수업에 출석한 학생은 바로 열리고, 결석한 학생은 영상을 끝까지 봐야 열려요.</p>
+      {inside.length === 0 && <div className="empty">아직 이 수업에 넣은 숙제가 없어요.</div>}
+      {inside.map((h) => (
+        <div key={h.id} className="card tight between" style={{ gap: 8 }}>
+          <div className="grow" style={{ minWidth: 0 }}>
+            <Link to={`/t/homework/${h.id}`} className="bold">{h.title}</Link>
+            <div className="tiny muted">{cname(h.class_id) || h.class_name} · 인증 {h.submitted}/{h.active}명</div>
+          </div>
+          <button className="btn sm ghost" onClick={() => onLink(h.id, false)}>빼기</button>
+        </div>
+      ))}
+      {suggest.map((h) => (
+        <div key={h.id} className="card tight between" style={{ gap: 8, background: 'var(--indigo-soft)', borderColor: 'transparent' }}>
+          <div className="grow" style={{ minWidth: 0 }}>
+            <span className="bold">{h.title}</span>
+            <div className="tiny muted">{cname(h.class_id) || h.class_name} · 같은 Day 숙제예요. 이 수업 안에 넣을까요?</div>
+          </div>
+          <button className="btn sm primary" onClick={() => onLink(h.id, true)}>넣기</button>
+        </div>
+      ))}
+      {free.length > suggest.length && (
+        <div className="row" style={{ gap: 8 }}>
+          <select className="input grow" aria-label="이미 낸 숙제 넣기" value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="">이미 낸 숙제 넣기…</option>
+            {free.filter((h) => !suggest.includes(h)).map((h) => <option key={h.id} value={h.id}>{h.title} · {cname(h.class_id) || h.class_name}</option>)}
+          </select>
+          <button className="btn sm" disabled={!pick} onClick={() => { onLink(pick, true); setPick('') }}>넣기</button>
+        </div>
+      )}
     </section>
   )
 }

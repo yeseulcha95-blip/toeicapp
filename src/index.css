@@ -644,3 +644,8 @@ button.study-start.compact { flex-direction: column; gap: 2px; padding: 6px 12px
 /* 학생 홈: 인사말 옆 채팅 버튼 */
 .chat-btn { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--line); background: #fff; color: var(--navy); font-size: 14px; font-weight: 700; white-space: nowrap; }
 .chat-btn .badge { position: absolute; top: -5px; right: -5px; box-shadow: 0 0 0 2px #fff; }
+
+/* 수업 복습 카드 안에 들어간 숙제 (교재 숙제 등) */
+.lesson-hw { border-top: 1px solid var(--line); padding-top: 10px; }
+.lesson-hw .hw-item { background: #f4f7ff; border-color: #dde6fb; border-radius: 14px; padding: 12px; }
+.lesson-hw .hw-item.is-done { background: #f6fbf8; border-color: var(--line); }

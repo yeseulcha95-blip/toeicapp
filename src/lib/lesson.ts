@@ -16,16 +16,21 @@ export function dueInfo(due: string | null, done: boolean): { text: string; tone
   return { text: `마감 ${d}`, tone: '' }
 }
 
-/** 수업 하나를 다 했는지: 영상(있고, 결석했으면) 완료 + 스터디(있으면) 모두 통과
- *  16단계: 수업에 출석한 학생은 영상이 선택이에요. 스터디 세션(해설)은 읽기만 하면 돼요. */
+/** 수업 하나를 다 했는지: 영상(있고, 결석했으면) 완료
+ *  16단계: 수업에 출석한 학생은 영상이 선택이에요. 스터디 세션(해설)은 읽기만 하면 돼요.
+ *  수업 복습에는 스터디 문제가 없어요 (스터디는 홈의 '스터디' 칸에서 따로 해요). */
 export function lessonDone(l: LessonSummary) {
   if (l.kind === 'study') return true
-  const videoOk = !l.video_url || !!l.attended || !!l.video?.completed
-  const studyOk = l.qTotal === 0 || l.qCleared >= l.qTotal
-  return videoOk && studyOk
+  return !l.video_url || !!l.attended || !!l.video?.completed
 }
 
 export function videoPct(watched: number, duration: number) {
   if (!duration) return 0
   return Math.min(100, Math.round((watched / (duration * 0.9)) * 100))
+}
+
+/** 제목 안의 Day 번호 ('Day1 교재 숙제', 'Day 1 수업 복습' → 1). 없으면 null */
+export function dayNo(title: string): number | null {
+  const m = /day\s*0*(\d+)/i.exec(title)
+  return m ? Number(m[1]) : null
 }
