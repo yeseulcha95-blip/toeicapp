@@ -319,13 +319,7 @@ export default function StudentHome() {
                   {Icon.next()}
                 </Link>
               )}
-              <div className="quick">
-                <Link to="/s/timer">
-                  <span className="bold">공부 타이머</span>
-                  <span className="tiny muted">스톱워치 · 타이머</span>
-                </Link>
-                <StudyStart todaySec={todaySec + pendingTodaySeconds(user?.id)} preview={isTeacher} onSaved={reloadToday} />
-              </div>
+              <StudyStart todaySec={todaySec + pendingTodaySeconds(user?.id)} preview={isTeacher} onSaved={reloadToday} />
               <Link to="/s/calendar" className="card tight between" style={{ color: 'var(--ink)' }}>
                 <span>
                   <span className="bold">학습 캘린더</span>

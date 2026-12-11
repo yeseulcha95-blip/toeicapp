@@ -607,14 +607,6 @@ div.answer-file { cursor: default; }
 @media print { .auto-study { display: none !important; } }
 
 /* ---------- 학생 홈: 공부 시작 ---------- */
-.study-start { background: var(--orange); border: 1px solid var(--orange); border-radius: 16px; padding: 14px; color: #fff; display: flex; flex-direction: column; justify-content: center; gap: 4px; text-align: left; font: inherit; cursor: pointer; min-height: 76px; }
-.study-start .tiny { opacity: .9; }
-.study-start .ss-clock { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.study-start.paused { background: var(--orange-soft); border-color: var(--orange); color: var(--orange); cursor: default; }
-.study-start.on:not(a) { cursor: default; }
-.study-start button { height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.7); background: rgba(255,255,255,.18); color: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
-.study-start.paused button { border-color: var(--orange); background: #fff; }
-.study-start button:disabled { opacity: .6; }
 
 /* 학생 홈: 위쪽 채팅·공지 버튼 */
 .chat-pill { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px 0 10px; border-radius: 22px; background: var(--indigo-soft); color: var(--navy); font-size: 14px; font-weight: 700; white-space: nowrap; }
@@ -640,3 +632,15 @@ div.answer-file { cursor: default; }
   .chat-pill .chat-label { display: none; }
   .chat-pill .chat-emoji { font-size: 22px; }
 }
+
+/* 학생 홈: 공부 타이머 카드 안의 공부 시작 버튼 */
+.timer-card { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px 12px 16px; min-height: 72px; }
+.timer-card.on { border-color: var(--orange); background: var(--orange-soft); }
+.timer-card.paused { border-color: var(--orange); }
+.timer-card-link { color: var(--ink); min-width: 0; padding: 4px 0; }
+.timer-card .ss-clock { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; color: var(--orange); }
+.timer-card .ss-run { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+.ss-btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--orange); background: #fff; color: var(--orange); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; flex: none; }
+.ss-btn.primary { background: var(--orange); color: #fff; height: 44px; padding: 0 16px; font-size: 15px; }
+.ss-run .ss-btn.primary { height: 36px; padding: 0 12px; font-size: 13px; }
+.ss-btn:disabled { opacity: .6; }
