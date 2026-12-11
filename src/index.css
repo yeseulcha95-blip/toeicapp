@@ -621,15 +621,11 @@ div.answer-file { cursor: default; }
 .timer-row { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 10px 10px 10px 16px; }
 .timer-row > a { color: var(--ink); display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .timer-row .study-start { flex: none; width: 46%; min-height: 64px; padding: 10px 12px; border-radius: 12px; }
-/* 학생 홈: 내 반 카드 오른쪽의 작은 수업 출석 칸 */
-.myclass { gap: 10px; flex-wrap: nowrap; }
-.chip.sm { font-size: 11px; padding: 1px 6px; }
-.class-att.mini { display: flex; align-items: center; gap: 10px; flex: none; max-width: 62%; padding: 6px 6px 6px 10px; border-radius: 10px; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--att-class); }
-.class-att.mini .bold { font-size: 14px; }
-.class-att.mini .chip.catt-solid { font-size: 12px; padding: 5px 8px; }
-.class-att.mini.off { background: #f7f8fa; border-left-color: #c9cdd8; }
+/* 학생 홈: 내 반 · 수업 출석 두 칸 나란히 */
+.class-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.class-pair > .card { display: flex; flex-direction: column; gap: 4px; padding: 14px; margin: 0; }
+.myclass-name { word-break: keep-all; line-height: 1.35; flex: 1; }
+.class-pair .chip.catt-solid, .class-pair .btn.catt { align-self: stretch; justify-content: center; margin-top: 6px; }
+.class-att.half.off { background: #f7f8fa; border-left-color: #c9cdd8; }
+.class-att.half.off .bold { color: var(--muted); }
 
-.myclass > div:first-child { flex: 1; }
-.myclass-name { word-break: keep-all; line-height: 1.35; }
-.class-att.mini { max-width: 60%; }
-.class-att.mini .tiny { font-size: 11px; }
