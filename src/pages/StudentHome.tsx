@@ -159,7 +159,10 @@ export default function StudentHome() {
   const today = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' })
   const attended = !!att?.includes(todayKst)
   const hwTodo = hw.filter((h) => !h.submission || h.submission.status === 'redo')
-  const lessonTodo = lessons.filter((l) => !lessonDone(l)).length
+  const reviewCount = lessons.filter((l) => l.kind !== 'study').length
+  const reviewTodo = lessons.filter((l) => l.kind !== 'study' && !lessonDone(l)).length
+  const studyCount = lessons.filter((l) => l.kind === 'study').length
+  const studyTodo = lessons.filter((l) => l.kind === 'study' && !lessonDone(l)).length
   const newNotices = notices.filter((a) => !a.read)
 
   // 수업 출석: 오늘 수업이 있는 반 (수업 날짜를 아직 안 정한 반은 언제든)
@@ -191,7 +194,14 @@ export default function StudentHome() {
           <div className="small muted">{today}</div>
           <div style={{ fontSize: 20, fontWeight: 800 }}>안녕하세요, {user?.name}님</div>
         </div>
-        <div className="row">
+        <div className="row" style={{ gap: 8, flexWrap: 'nowrap', flex: 'none' }}>
+          {canStudy && (
+            <Link to="/s/chat" className="chat-btn" aria-label={`채팅${unreadChat ? `, 안 읽은 메시지 ${unreadChat}개` : ''}`}>
+              {Icon.chat(18)}
+              <span>채팅</span>
+              {unreadChat > 0 && <span className="badge red">{unreadChat > 99 ? '99+' : unreadChat}</span>}
+            </Link>
+          )}
           <button className="icon-btn" aria-label="마이페이지" style={{ border: '1px solid var(--line)', background: '#fff' }} onClick={() => nav('/settings')}>
             {Icon.user()}
           </button>
@@ -285,16 +295,21 @@ export default function StudentHome() {
                   {Icon.next()}
                 </Link>
               )}
-              <div className="quick">
-                <Link to="/s/lessons" className={hwTodo.length || lessonTodo ? 'alert' : ''}>
+              <div className="quick three">
+                <a href="#wordbook" onClick={(ev) => { ev.preventDefault(); document.getElementById('wordbook')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>
+                  <span className="q-ico">{Icon.cards(20)}</span>
+                  <span className="bold">단어장</span>
+                  <span className="tiny muted">외운 단어 {totalKnown}개</span>
+                </a>
+                <Link to="/s/lessons" className={hwTodo.length || reviewTodo ? 'alert' : ''}>
                   <span className="q-ico">{Icon.book(20)}</span>
                   <span className="bold">수업 복습</span>
-                  <span className="tiny muted">{hwTodo.length ? `남은 숙제 ${hwTodo.length}개` : lessonTodo ? `남은 복습 ${lessonTodo}개` : lessons.length || hw.length ? '모두 완료 ✓' : '영상 · 숙제 · 답지'}</span>
+                  <span className="tiny muted">{hwTodo.length ? `남은 숙제 ${hwTodo.length}개` : reviewTodo ? `남은 복습 ${reviewTodo}개` : reviewCount || hw.length ? '모두 완료 ✓' : '영상 · 숙제'}</span>
                 </Link>
-                <Link to={newNotices.length > 0 && unreadChat === 0 ? '/s/chat/notices' : '/s/chat'}>
-                  <span className="q-ico">{Icon.chat(20)}{unreadChat + newNotices.length > 0 && <span className="badge red">{unreadChat + newNotices.length > 99 ? '99+' : unreadChat + newNotices.length}</span>}</span>
-                  <span className="bold">채팅 · 공지</span>
-                  <span className="tiny muted">선생님 1:1 · 반 공지</span>
+                <Link to="/s/lessons?tab=study">
+                  <span className="q-ico">{Icon.pencil(20)}</span>
+                  <span className="bold">스터디</span>
+                  <span className="tiny muted">{studyTodo ? `남은 스터디 ${studyTodo}개` : studyCount ? '모두 완료 ✓' : '가로 풀기 해설'}</span>
                 </Link>
               </div>
               <div className="class-pair">
@@ -410,7 +425,7 @@ export default function StudentHome() {
             </span>
           </Link>
 
-          <div className="between">
+          <div className="between" id="wordbook" style={{ scrollMarginTop: 16 }}>
             <h2 style={{ fontSize: 17, fontWeight: 800 }}>단어장</h2>
             <span className="tiny muted">Day를 눌러 단어를 확인하세요</span>
           </div>
