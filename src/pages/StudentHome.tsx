@@ -6,8 +6,9 @@ import type { Announcement, Attempt, ClassAttendance, ClassDay, Enrollment, MyHo
 import { dueInfo, lessonDone } from '../lib/lesson'
 import { studentTestState } from './StudentTest'
 import { Bar, Icon } from '../components/ui'
+import { StudyStart } from '../components/StudyStart'
 import { JoinForm } from './Join'
-import { errMsg, hm, kstDate, streak } from '../lib/util'
+import { errMsg, kstDate, streak } from '../lib/util'
 import { onStudySaved, pendingTodaySeconds } from '../lib/autoStudy'
 import type { StudySession, WordScheduleRow } from '../lib/types'
 import { WT_MAX_ATTEMPTS, WT_PASS, todaysDay, wordTestState } from '../lib/wordTest'
@@ -64,12 +65,15 @@ export default function StudentHome() {
   const todayKst = kstDate()
 
   // 단어 학습·수업 영상·과제를 하며 자동으로 쌓인 공부 시간이 저장되면 다시 불러오기
+  const reloadToday = () => {
+    if (user?.role !== 'student') return
+    const d = kstDate()
+    api.myTimerLogs(d, d).then((l) => setTodaySec(l.reduce((s, x) => s + x.seconds, 0))).catch(() => {})
+  }
   useEffect(() => {
     if (user?.role !== 'student') return
-    return onStudySaved(() => {
-      const d = kstDate()
-      api.myTimerLogs(d, d).then((l) => setTodaySec(l.reduce((s, x) => s + x.seconds, 0))).catch(() => {})
-    })
+    return onStudySaved(reloadToday)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.role])
 
   useEffect(() => {
@@ -291,13 +295,17 @@ export default function StudentHome() {
               <div className="quick">
                 <Link to="/s/timer">
                   <span className="bold">공부 타이머</span>
-                  <span className="tiny muted">오늘 {hm(todaySec + pendingTodaySeconds(user?.id))}</span>
+                  <span className="tiny muted">스톱워치 · 타이머</span>
                 </Link>
-                <Link to="/s/calendar">
-                  <span className="bold">학습 캘린더</span>
-                  <span className="tiny muted">출석 · 할 일 · 기록</span>
-                </Link>
+                <StudyStart todaySec={todaySec + pendingTodaySeconds(user?.id)} preview={isTeacher} onSaved={reloadToday} />
               </div>
+              <Link to="/s/calendar" className="card tight between" style={{ color: 'var(--ink)' }}>
+                <span>
+                  <span className="bold">학습 캘린더</span>
+                  <span className="tiny muted" style={{ marginLeft: 8 }}>출석 · 할 일 · 기록</span>
+                </span>
+                {Icon.next()}
+              </Link>
             </>
           )}
           {todayTest && (
