@@ -75,6 +75,7 @@ export function TeacherHeader() {
           <NavLink to="/t" end>내 반</NavLink>
           <NavLink to="/t/students">전체 학생</NavLink>
           <NavLink to="/t/lessons">수업 복습</NavLink>
+          <NavLink to="/t/study">스터디</NavLink>
           <NavLink to="/t/tests">테스트</NavLink>
           <NavLink to="/t/bank">문제 은행</NavLink>
           <NavLink to="/t/homework">숙제</NavLink>
@@ -82,7 +83,7 @@ export function TeacherHeader() {
         </nav>
         <div className="grow" />
         <NotificationBell />
-        <Link to="/s" className="btn sm">{Icon.book(16)} 학생 화면으로 보기</Link>
+        <Link to="/s" className="btn sm">{Icon.book(16)} 학생 화면</Link>
         <Link to="/settings" className="btn sm">{user?.name}</Link>
       </div>
     </header>

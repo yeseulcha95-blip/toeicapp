@@ -143,7 +143,7 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------- 선생님 화면 ---------- */
 .t-header { background: #fff; border-bottom: 1px solid var(--line); }
-.t-header .inner { max-width: 1120px; margin: 0 auto; padding: 10px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.t-header .inner { max-width: 1120px; margin: 0 auto; padding: 10px 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .class-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .class-card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 10px; color: var(--ink); }
 .class-card:hover { border-color: var(--indigo); }
@@ -200,7 +200,7 @@ table.list tr:last-child td { border-bottom: none; }
 .title-input:hover, .title-input:focus { border-color: var(--line-strong); background: #fff; outline: none; }
 .choice[data-state='picked'] { border-color: var(--indigo); background: var(--indigo-soft); }
 .t-nav { display: flex; gap: 4px; }
-.t-nav a { padding: 8px 12px; border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 700; }
+.t-nav a { padding: 8px 10px; border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 700; }
 .t-nav a.active { background: var(--indigo-soft); color: var(--navy); }
 select.input { appearance: auto; }
 @media (max-width: 520px) { .q-choices { grid-template-columns: 1fr; } .q-grid { grid-template-columns: 1fr; } }
