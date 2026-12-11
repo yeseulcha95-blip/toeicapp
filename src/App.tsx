@@ -29,6 +29,8 @@ import LessonStudy from './pages/LessonStudy'
 import StudentChat from './pages/StudentChat'
 import TeacherHomework, { TeacherHomeworkDetail } from './pages/TeacherHomework'
 import TeacherChat from './pages/TeacherChat'
+import ClassSheets from './pages/ClassSheets'
+import TeacherSheets from './pages/TeacherSheets'
 
 function RequireLogin({ children, role }: { children: ReactNode; role?: 'teacher' }) {
   const { user, loading } = useSession()
@@ -72,6 +74,7 @@ export default function App() {
           <Route path="/t/report/:id" element={<RequireLogin role="teacher"><TeacherReport /></RequireLogin>} />
           <Route path="/s/lessons" element={<RequireLogin><StudentLessons /></RequireLogin>} />
           <Route path="/s/lessons/:id" element={<RequireLogin><StudentLesson /></RequireLogin>} />
+          <Route path="/s/class/:id" element={<RequireLogin><ClassSheets /></RequireLogin>} />
           <Route path="/s/lessons/:id/study" element={<RequireLogin><LessonStudy /></RequireLogin>} />
           <Route path="/t/lessons" element={<RequireLogin role="teacher"><TeacherLessons /></RequireLogin>} />
           <Route path="/t/lessons/:id" element={<RequireLogin role="teacher"><TeacherLessonEdit /></RequireLogin>} />
@@ -81,6 +84,7 @@ export default function App() {
           <Route path="/s/homework" element={<Navigate to="/s/lessons" replace />} />
           <Route path="/s/chat/:id?" element={<RequireLogin><StudentChat /></RequireLogin>} />
           <Route path="/s/notices" element={<Navigate to="/s/chat/notices" replace />} />
+          <Route path="/t/sheets" element={<RequireLogin role="teacher"><TeacherSheets /></RequireLogin>} />
           <Route path="/t/homework" element={<RequireLogin role="teacher"><TeacherHomework /></RequireLogin>} />
           <Route path="/t/homework/:id" element={<RequireLogin role="teacher"><TeacherHomeworkDetail /></RequireLogin>} />
           <Route path="/t/chat/:id?" element={<RequireLogin role="teacher"><TeacherChat /></RequireLogin>} />

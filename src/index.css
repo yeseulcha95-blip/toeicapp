@@ -666,3 +666,61 @@ button.study-start.compact { flex-direction: column; gap: 2px; padding: 6px 12px
 .stage-steps > a, .stage-steps > button { border: none; font: inherit; cursor: pointer; text-decoration: none; }
 .stage-steps > button:disabled { cursor: default; }
 .bonus-row { color: var(--ink); min-height: 44px; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--orange-soft); }
+
+/* ---------- 18단계: 수업 시험지 (단어 · 퀴즈) ---------- */
+.class-att.tap { cursor: pointer; }
+.class-att.tap:active { background: #f4f7ff; }
+.sheet-hint { display: inline-flex; align-items: center; gap: 1px; font-size: 11px; font-weight: 700; color: var(--orange); }
+.sheet-hint.done { color: var(--ok); }
+.flow-steps .mid { background: var(--orange-soft); color: var(--orange); font-weight: 700; }
+.sheet-item { background: #f4f7ff; border-color: #dde6fb; }
+.sheet-item.is-done { background: #f6fbf8; border-color: var(--line); }
+.sheet-step { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: #f4f7ff; border: 1px solid #dde6fb; }
+.sheet-step.locked { background: var(--bg); border: 1.5px dashed var(--line); }
+.sheet-step.locked b { color: var(--muted); }
+.sheet-drop { background: #fff; padding: 16px 12px; }
+.sheet-drop.more { flex-direction: row; justify-content: center; padding: 10px; }
+.ok-text { color: var(--ok); font-weight: 700; display: inline-flex; align-items: center; gap: 2px; }
+.bad-text { color: var(--red); font-weight: 700; }
+.score-input { display: flex; align-items: center; gap: 8px; }
+.score-input .input { width: 84px; height: 48px; text-align: center; font-size: 22px; font-weight: 800; color: var(--navy); }
+.pass-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pass-pick button { height: 48px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; font: inherit; font-weight: 700; font-size: 16px; color: var(--muted); cursor: pointer; }
+.pass-pick button.on.pass { background: #e7f5ee; border-color: var(--ok); color: var(--ok); }
+.pass-pick button.on.fail { background: var(--red-soft); border-color: var(--red); color: var(--red); }
+.sheet-result { display: flex; align-items: baseline; gap: 6px; font-size: 18px; }
+.sheet-result .big-num { font-size: 28px; color: var(--navy); }
+.sheet-words { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.sheet-words li { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; align-items: baseline; padding: 6px 10px; font-size: 14px; border-bottom: 1px solid #f0f2f6; }
+.sheet-words li:last-child { border-bottom: none; }
+.sheet-words .no { font-size: 11px; color: var(--muted); text-align: right; }
+/* 선생님: 수업 날짜·출석 > 그날 시험지 */
+.sheet-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 720px) { .sheet-keys { grid-template-columns: 1fr; } }
+.sheet-key { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: #f4f7ff; border: 1px solid #dde6fb; }
+.sheet-cell { display: inline-flex; align-items: center; gap: 4px; }
+.sheet-cell .chip { cursor: pointer; }
+/* 선생님: 수업 시험지 실시간 현황 */
+.live-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--orange); background: var(--orange-soft); padding: 5px 10px; border-radius: 999px; }
+.live-dot .dot, .live-dot-mini { width: 8px; height: 8px; border-radius: 50%; background: #2f8f5b; display: inline-block; animation: livepulse 1.6s ease-in-out infinite; }
+@keyframes livepulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(47, 143, 91, .5); } 50% { box-shadow: 0 0 0 5px rgba(47, 143, 91, 0); } }
+.sheet-date { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 10px 12px; }
+.sheet-date .icon-btn:disabled { opacity: .3; }
+.link-btn { border: none; background: none; padding: 0; font: inherit; color: var(--indigo); cursor: pointer; text-decoration: underline; }
+.sheet-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 720px) { .sheet-stats { grid-template-columns: 1fr 1fr; } }
+.sheet-stats .card { margin: 0; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.sheet-stats b { font-size: 24px; color: var(--navy); }
+.sheet-stats small { font-size: 13px; color: var(--muted); font-weight: 600; }
+.sheet-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.sheet-row { margin: 0; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; transition: background .4s, box-shadow .4s; }
+.sheet-row.fresh { background: #f4f7ff; box-shadow: 0 0 0 2px var(--orange); }
+.sheet-line { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 44px; }
+.sheet-line .kind { color: var(--muted); }
+.sheet-line .thumbs { display: flex; gap: 6px; }
+.sheet-line .thumbs button { position: relative; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; cursor: pointer; }
+.sheet-line .thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sheet-line .thumbs button span { position: absolute; left: 0; right: 0; bottom: 0; font-size: 9px; font-weight: 700; background: rgba(40, 53, 147, .8); color: #fff; text-align: center; line-height: 14px; }
+.sheet-line .chip.result { min-width: 58px; justify-content: center; font-weight: 700; }
+.live-dot { white-space: nowrap; flex: none; }
+.sheet-flow > span:not(.on):not(.mid) { background: #fff; border: 1px solid var(--line); }

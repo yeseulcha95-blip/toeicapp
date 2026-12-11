@@ -408,6 +408,38 @@ export interface HomeworkAnswer {
 
 export type HwStatus = 'submitted' | 'checked' | 'redo'
 
+/** 18단계: 수업 중에 내는 시험지 (단어 / 퀴즈) */
+export type SheetKind = 'word' | 'quiz'
+
+/** 학생이 낸 수업 시험지: ① 푼 시험지 사진 → 답지 열림 → ② 채점한 사진 + 점수(단어) / 통과(퀴즈) */
+export interface ClassSheet {
+  id: string
+  class_id: string
+  date: string
+  kind: SheetKind
+  student_id: string
+  photos: string[]
+  photo_urls: string[]
+  graded_photos: string[]
+  graded_urls: string[]
+  /** 단어: 60개 중 맞은 개수 */
+  score: number | null
+  /** 퀴즈: 통과 / 불통과 */
+  passed: boolean | null
+  submitted_at: string
+  graded_at: string | null
+}
+
+/** 선생님이 올린 수업 시험지 답지 (반 · 날짜 · 종류마다 하나) */
+export interface ClassSheetKey {
+  class_id: string
+  date: string
+  kind: SheetKind
+  files: AnswerFile[]
+  answer_text: string
+  updated_at: string
+}
+
 export interface HomeworkSubmission {
   id: string
   homework_id: string
@@ -677,6 +709,22 @@ export interface Api {
   getHomeworkAnswer(homeworkId: string): Promise<HomeworkAnswer | null>
   /** 15단계: 답지 저장(파일·메모가 모두 비면 지워요) */
   saveHomeworkAnswer(homeworkId: string, files: AnswerFile[], answerText: string): Promise<void>
+
+  // 18단계: 수업 중 시험지 (단어 / 퀴즈)
+  /** 학생: 그날 내가 낸 시험지와, 선생님이 답지를 올린 종류 */
+  myClassSheets(classId: string, date: string): Promise<{ sheets: ClassSheet[]; keys: SheetKind[] }>
+  /** 학생: ① 푼 시험지 사진 올리기 (올리면 답지가 열려요) */
+  submitClassSheet(classId: string, date: string, kind: SheetKind, photos: string[]): Promise<void>
+  /** 학생: ② 채점한 시험지 사진 + 단어 맞은 개수 / 퀴즈 통과 여부 */
+  gradeClassSheet(classId: string, date: string, kind: SheetKind, photos: string[], score: number | null, passed: boolean | null): Promise<void>
+  /** 답지 받기. 학생이 아직 시험지를 안 올렸거나 답지가 없으면 null */
+  getClassSheetKey(classId: string, date: string, kind: SheetKind): Promise<ClassSheetKey | null>
+  /** 선생님: 그날 반 학생들이 낸 시험지 */
+  listClassSheets(classId: string, date: string): Promise<ClassSheet[]>
+  /** 선생님: 답지 저장 (파일·메모가 모두 비면 지워요) */
+  saveClassSheetKey(classId: string, date: string, kind: SheetKind, files: AnswerFile[], answerText: string): Promise<void>
+  /** 선생님: 반 학생이 시험지를 내거나 점수를 적으면 바로 부름 (실시간). 돌려주는 함수로 구독을 끊어요. */
+  subscribeClassSheets(classId: string, onChange: () => void): () => void
 
   // 8단계: 1:1 채팅 (partnerId = 선생님이면 학생 id, 학생이면 선생님 id)
   chatThreads(): Promise<ChatThread[]>

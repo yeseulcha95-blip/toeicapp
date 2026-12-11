@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useSession } from '../lib/session'
-import type { Announcement, ClassAttendance, ClassDay, Enrollment, MyHomework, LessonSummary, Progress, TermArchive, TermReset, Word } from '../lib/types'
+import type { Announcement, ClassAttendance, ClassDay, ClassSheet, Enrollment, MyHomework, LessonSummary, Progress, TermArchive, TermReset, Word } from '../lib/types'
 import { lessonDone } from '../lib/lesson'
 import { Bar, Icon } from '../components/ui'
 import { StudyStart } from '../components/StudyStart'
@@ -10,6 +10,7 @@ import { JoinForm } from './Join'
 import { errMsg, hm, kstDate, streak } from '../lib/util'
 import { onStudySaved, pendingTodaySeconds } from '../lib/autoStudy'
 import type { StudySession, WordScheduleRow } from '../lib/types'
+import { sheetStatus } from './ClassSheets'
 import { WT_MAX_ATTEMPTS, WT_PASS, todaysDay, wordTestState } from '../lib/wordTest'
 
 export function lastDay(): number | null {
@@ -59,6 +60,7 @@ export default function StudentHome() {
   const [ws, setWs] = useState<WordScheduleRow[]>([])
   const [sessions, setSessions] = useState<StudySession[]>([])
   const [since, setSince] = useState<string | null>(null)
+  const [sheets, setSheets] = useState<ClassSheet[]>([])
   const todayKst = kstDate()
 
   // 단어 학습·수업 영상·과제를 하며 자동으로 쌓인 공부 시간이 저장되면 다시 불러오기
@@ -92,6 +94,9 @@ export default function StudentHome() {
           setAtt(at)
           setCdays(cd)
           setCatt(ca)
+          // 오늘 수업 시험지(단어·퀴즈) 낸 것: 수업 출석 칸에 작게 보여줘요
+          Promise.all(e.filter((x) => x.status === 'active').map((x) => api.myClassSheets(x.class_id, todayKst).then((r) => r.sheets).catch(() => [] as ClassSheet[])))
+            .then((r) => alive && setSheets(r.flat())).catch(() => {})
           setTodaySec(logs.reduce((s2, l) => s2 + l.seconds, 0))
           const [ls, w, ss, sn] = await Promise.all([api.myLessons().catch(() => []), api.myWordSchedule().catch(() => []), api.mySessions().catch(() => []), api.wordTestSince().catch(() => null)])
           if (!alive) return
@@ -225,15 +230,25 @@ export default function StudentHome() {
                 {e.class?.schedule && <span className="chip indigo pair-side">{e.class.schedule}</span>}
               </div>
               {att && canStudy && days.length > 0 ? (
-                <div className={`card class-att half ${open || done ? '' : 'off'}`}>
+                <div className={`card class-att half ${open || done ? 'tap' : 'off'}`}
+                  {...(open || done ? {
+                    role: 'button', tabIndex: 0, 'aria-label': '오늘 수업 시험지 제출 (단어 · 퀴즈)',
+                    onClick: () => nav(`/s/class/${e.class_id}`),
+                    onKeyDown: (ev: React.KeyboardEvent) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); nav(`/s/class/${e.class_id}`) } },
+                  } : {})}>
                   <div className="pair-text">
                     <div className="tiny muted">{done ? '오늘 수업에 왔어요' : !open ? '오늘은 수업 없는 날' : isDay ? '오늘은 수업 날이에요' : '수업에 오면 눌러요'}</div>
                     <div className="bold">수업 출석</div>
+                    {(open || done) && (() => {
+                      const mine = sheets.filter((s) => s.class_id === e.class_id)
+                      const n = (['word', 'quiz'] as const).filter((k) => sheetStatus(mine.find((s) => s.kind === k)).done).length
+                      return <span className={`sheet-hint ${n === 2 ? 'done' : ''}`}>시험지 {n}/2 {Icon.next(12)}</span>
+                    })()}
                   </div>
                   {done ? (
                     <span className="chip catt-solid pair-side">수업 출석<br />완료</span>
                   ) : (
-                    <button className={`btn sm catt pair-side ${open ? '' : 'off'}`} onClick={() => classCheckIn(e.class_id)} disabled={!open || checking === e.class_id}>수업<br />출석</button>
+                    <button className={`btn sm catt pair-side ${open ? '' : 'off'}`} onClick={(ev) => { ev.stopPropagation(); classCheckIn(e.class_id) }} disabled={!open || checking === e.class_id}>수업<br />출석</button>
                   )}
                 </div>
               ) : <div />}
