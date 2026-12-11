@@ -667,7 +667,7 @@ button.study-start.compact { flex-direction: column; gap: 2px; padding: 6px 12px
 .stage-steps > button:disabled { cursor: default; }
 .bonus-row { color: var(--ink); min-height: 44px; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--orange-soft); }
 
-/* ---------- 18단계: 수업 시험지 (단어 · 퀴즈) ---------- */
+/* ---------- 19단계: 수업 시험지 (단어 · 퀴즈) ---------- */
 .class-att.tap { cursor: pointer; }
 .class-att.tap:active { background: #f4f7ff; }
 .sheet-hint { display: inline-flex; align-items: center; gap: 1px; font-size: 11px; font-weight: 700; color: var(--orange); }

@@ -857,12 +857,12 @@ export function createSupabaseApi(url: string, key: string): Api {
       check(await sb.from('homework_answers').upsert({ homework_id: hid, teacher_id: id, files: clean, answer_text: text.trim().slice(0, 4000), updated_at: new Date().toISOString() }))
     },
 
-    // ---------- 18단계: 수업 중 시험지 (단어 / 퀴즈) ----------
+    // ---------- 19단계: 수업 중 시험지 (단어 / 퀴즈) ----------
     async myClassSheets(cid, date) {
       const id = await uid()
       const { data, error } = await sb.from('class_sheets').select('*').eq('class_id', cid).eq('date', date).eq('student_id', id)
       if (error) {
-        if (/class_sheets/.test(error.message) && /exist|find|schema/i.test(error.message)) throw new Error('수업 시험지 기능이 아직 준비 중이에요. 선생님께 알려 주세요. (migration-18.sql)')
+        if (/class_sheets/.test(error.message) && /exist|find|schema/i.test(error.message)) throw new Error('수업 시험지 기능이 아직 준비 중이에요. 선생님께 알려 주세요. (migration-19.sql)')
         throw new Error(friendly(error.message))
       }
       const rows = (data ?? []) as Omit<ClassSheet, 'photo_urls' | 'graded_urls'>[]
@@ -883,7 +883,7 @@ export function createSupabaseApi(url: string, key: string): Api {
     async getClassSheetKey(cid, date, kind) {
       const { data, error } = await sb.from('class_sheet_keys').select('*').eq('class_id', cid).eq('date', date).eq('kind', kind).maybeSingle()
       if (error) {
-        if (/class_sheet_keys/.test(error.message) && /exist|find|schema/i.test(error.message)) return null // 18단계 전
+        if (/class_sheet_keys/.test(error.message) && /exist|find|schema/i.test(error.message)) return null // 19단계 전
         throw new Error(friendly(error.message))
       }
       if (!data) return null
@@ -901,7 +901,7 @@ export function createSupabaseApi(url: string, key: string): Api {
     async listClassSheets(cid, date) {
       const { data, error } = await sb.from('class_sheets').select('*').eq('class_id', cid).eq('date', date)
       if (error) {
-        if (/class_sheets/.test(error.message) && /exist|find|schema/i.test(error.message)) throw new Error('수업 시험지를 쓰려면 Supabase에서 migration-18.sql 을 먼저 실행해 주세요.')
+        if (/class_sheets/.test(error.message) && /exist|find|schema/i.test(error.message)) throw new Error('수업 시험지를 쓰려면 Supabase에서 migration-19.sql 을 먼저 실행해 주세요.')
         throw new Error(friendly(error.message))
       }
       const rows = (data ?? []) as Omit<ClassSheet, 'photo_urls' | 'graded_urls'>[]

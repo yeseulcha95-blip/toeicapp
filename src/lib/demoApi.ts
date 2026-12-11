@@ -339,7 +339,7 @@ function demoStage16(db: DB) {
   }))
 }
 
-// 18단계 체험용: 가장 최근 수업 날(데모 반)에 퀴즈 답지 + 몇 학생의 단어·퀴즈 시험지
+// 19단계 체험용: 가장 최근 수업 날(데모 반)에 퀴즈 답지 + 몇 학생의 단어·퀴즈 시험지
 function demoStage18(db: DB) {
   const today = kstDate()
   const day = (db.classDays ?? []).filter((d) => d.class_id === 'demo-class' && d.date <= today).map((d) => d.date).sort().pop() ?? today
@@ -369,7 +369,7 @@ function load(): DB {
       if (!db.homeworks) Object.assign(db, demoStage8()) // 예전에 저장한 체험 데이터에 8단계 예시 더하기
       if (!db.hwAnswers) demoStage15(db) // 15단계 답지 예시 더하기
       if (!db.wordSchedule) demoStage16(db) // 16단계 예시 더하기
-      if (!db.classSheets) demoStage18(db) // 18단계 예시 더하기
+      if (!db.classSheets) demoStage18(db) // 19단계 예시 더하기
       return db
     }
   } catch { /* 새로 만듦 */ }
@@ -1560,7 +1560,7 @@ export function createDemoApi(): Api {
       }
     },
 
-    // ---------- 18단계: 수업 중 시험지 (단어 / 퀴즈) ----------
+    // ---------- 19단계: 수업 중 시험지 (단어 / 퀴즈) ----------
     async myClassSheets(cid, date) {
       await wait()
       const id = me().id

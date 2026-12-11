@@ -408,7 +408,7 @@ export interface HomeworkAnswer {
 
 export type HwStatus = 'submitted' | 'checked' | 'redo'
 
-/** 18단계: 수업 중에 내는 시험지 (단어 / 퀴즈) */
+/** 19단계: 수업 중에 내는 시험지 (단어 / 퀴즈) */
 export type SheetKind = 'word' | 'quiz'
 
 /** 학생이 낸 수업 시험지: ① 푼 시험지 사진 → 답지 열림 → ② 채점한 사진 + 점수(단어) / 통과(퀴즈) */
@@ -710,7 +710,7 @@ export interface Api {
   /** 15단계: 답지 저장(파일·메모가 모두 비면 지워요) */
   saveHomeworkAnswer(homeworkId: string, files: AnswerFile[], answerText: string): Promise<void>
 
-  // 18단계: 수업 중 시험지 (단어 / 퀴즈)
+  // 19단계: 수업 중 시험지 (단어 / 퀴즈)
   /** 학생: 그날 내가 낸 시험지와, 선생님이 답지를 올린 종류 */
   myClassSheets(classId: string, date: string): Promise<{ sheets: ClassSheet[]; keys: SheetKind[] }>
   /** 학생: ① 푼 시험지 사진 올리기 (올리면 답지가 열려요) */
