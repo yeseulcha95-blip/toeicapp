@@ -594,3 +594,12 @@ div.answer-file { cursor: default; }
 .notif-pop { position: absolute; right: 0; top: 44px; width: 340px; max-height: 420px; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(20, 30, 60, .14); z-index: 50; padding: 8px; }
 .notif-item { padding: 10px; border-radius: 10px; font-size: 14px; line-height: 1.45; }
 .notif-item.new { background: #f2f4ff; }
+
+/* ---------- 공부 시간 자동 기록 표시 ---------- */
+.auto-study { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 12px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--indigo-soft); color: var(--navy); }
+.auto-study .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--orange); }
+.auto-study.on .dot { animation: auto-pulse 1.6s ease-in-out infinite; }
+.auto-study.idle { background: #eceef3; color: var(--muted); }
+.auto-study.idle .dot { background: var(--line-strong); }
+@keyframes auto-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+@media print { .auto-study { display: none !important; } }

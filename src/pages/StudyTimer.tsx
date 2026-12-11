@@ -5,6 +5,7 @@ import { useSession } from '../lib/session'
 import type { ClassSeat } from '../lib/types'
 import { BackButton } from '../components/ui'
 import { errMsg, hm, kstDate } from '../lib/util'
+import { TIMER_KEY, onStudySaved, pendingTodaySeconds } from '../lib/autoStudy'
 
 // 타이머 상태는 기기에 저장해서, 다른 화면에 다녀와도 이어져요.
 type Mode = 'stopwatch' | 'timer'
@@ -49,7 +50,7 @@ function ring() {
     /* 무시 */
   }
 }
-const KEY = 'chalyeok-timer'
+const KEY = TIMER_KEY
 
 function loadState(): TimerState | null {
   try {
@@ -89,7 +90,8 @@ export default function StudyTimer() {
   const [tab, setTab] = useState<Mode>(st?.mode ?? 'stopwatch')
   const [minutes, setMinutes] = useState(loadMin)
   const mode: Mode = st ? st.mode ?? 'stopwatch' : tab
-  const preview = useSession().user?.role === 'teacher'
+  const { user } = useSession()
+  const preview = user?.role === 'teacher'
   const stRef = useRef(st)
   stRef.current = st
 
@@ -113,6 +115,7 @@ export default function StudyTimer() {
 
   useEffect(() => {
     loadToday()
+    return onStudySaved(loadToday)
   }, [loadToday])
 
   // 1초마다 화면 갱신 (내 타이머와 공부방 친구들 시간)
@@ -176,7 +179,7 @@ export default function StudyTimer() {
       if (preview) {
         setSaved('미리보기라 공부 시간은 기록되지 않아요.')
       } else if (sec >= 60) {
-        await api.saveTimer(cur.startedAt, sec)
+        await api.saveTimer(cur.startedAt, sec, 'timer')
         setSaved(`${done ? '타이머 끝! ' : ''}${hm(sec)} 공부를 공부 시간에 더했어요.`)
       } else {
         setSaved('1분 미만은 기록하지 않아요.')
@@ -259,11 +262,12 @@ export default function StudyTimer() {
         </div>
         {saved && <div className="small" style={{ color: 'var(--indigo)' }}>{saved}</div>}
         <div className="small muted">
-          오늘 공부 시간 <b style={{ color: 'var(--ink)' }}>{hm(todaySec + (st ? Math.min(sec, st.target ?? sec) : 0))}</b>
+          오늘 공부 시간 <b style={{ color: 'var(--ink)' }}>{hm(todaySec + pendingTodaySeconds(user?.id) + (st ? Math.min(sec, st.target ?? sec) : 0))}</b>
           {st && <span className="tiny"> (지금 공부 포함)</span>}
         </div>
         <div className="tiny muted" style={{ lineHeight: 1.5 }}>
           {mode === 'timer' ? '타이머가 0이 되면 알림이 울리고 공부 시간에 자동으로 기록돼요.' : '스톱워치·타이머 모두 돌아가는 동안 공부 시간으로 쌓이고, 끝내면 캘린더에 기록돼요.'}
+          <br />단어 학습·수업 영상·과제를 하는 동안은 타이머를 켜지 않아도 공부 시간이 자동으로 쌓여요. 타이머가 돌아가는 동안은 타이머 시간만 세서 두 번 쌓이지 않아요.
         </div>
       </div>
 

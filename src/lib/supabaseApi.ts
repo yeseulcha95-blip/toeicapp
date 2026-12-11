@@ -503,10 +503,18 @@ export function createSupabaseApi(url: string, key: string): Api {
       check(await sb.from('planner_items').delete().eq('id', pid))
     },
 
-    async saveTimer(startedAt, seconds) {
+    async saveTimer(startedAt, seconds, source = 'timer') {
       const id = await uid()
       const sec = Math.min(86400, Math.max(1, Math.round(seconds)))
-      check(await sb.from('timer_logs').insert({ student_id: id, date: kstDate(startedAt), started_at: startedAt, seconds: sec }))
+      const row = { student_id: id, date: kstDate(startedAt), started_at: startedAt, seconds: sec }
+      if (source === 'timer') {
+        check(await sb.from('timer_logs').insert(row))
+        return
+      }
+      const res = await sb.from('timer_logs').insert({ ...row, source })
+      // migration-17 을 아직 안 돌렸으면 source 칸이 없어요. 그래도 공부 시간은 남기기
+      if (res.error && /source/i.test(res.error.message)) check(await sb.from('timer_logs').insert(row))
+      else check(res)
     },
 
     async myTimerLogs(from, to) {

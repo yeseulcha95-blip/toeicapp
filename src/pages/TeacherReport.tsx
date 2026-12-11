@@ -75,6 +75,7 @@ export default function TeacherReport() {
     return {
       from, to, days, rows, att, catt, timer, tests, recalls, attempts, planner, studyDays,
       totalSec: timer.reduce((s, t) => s + t.seconds, 0),
+      autoSec: timer.filter((t) => t.source === 'auto').reduce((s, t) => s + t.seconds, 0),
       dayAvg: tests.length ? Math.round(tests.reduce((s, t) => s + pct(t.score, t.total), 0) / tests.length) : null,
       tAvg: attempts.length ? Math.round(attempts.reduce((s, a) => s + pct(a.score, a.total), 0) / attempts.length) : null,
     }
@@ -136,7 +137,7 @@ export default function TeacherReport() {
 
         <div className="report-stats">
           <div className="stat"><span className="tiny muted">앱 출석 · 수업 출석</span><b>{data.att.length}일 · <span style={{ color: 'var(--att-class)' }}>{data.catt.length}일</span></b><span className="tiny muted">기간 {data.days.length}일 중</span></div>
-          <div className="stat"><span className="tiny muted">타이머 공부 시간</span><b>{hm(data.totalSec)}</b><span className="tiny muted">공부한 날 평균 {data.studyDays.length ? hm(data.totalSec / data.studyDays.length) : '0분'}</span></div>
+          <div className="stat"><span className="tiny muted">공부 시간</span><b>{hm(data.totalSec)}</b><span className="tiny muted">공부한 날 평균 {data.studyDays.length ? hm(data.totalSec / data.studyDays.length) : '0분'}{data.autoSec > 0 && ` · 자동 ${hm(data.autoSec)} · 타이머 ${hm(data.totalSec - data.autoSec)}`}</span></div>
           <div className="stat"><span className="tiny muted">외운 단어 (지금)</span><b>{rep.progress.known}개</b><span className="tiny muted">모름 {rep.progress.unknown} · 오답노트 {rep.progress.wrongNote}</span></div>
           <div className="stat"><span className="tiny muted">Day 테스트</span><b>{data.dayAvg === null ? '-' : `${data.dayAvg}%`}</b><span className="tiny muted">{data.tests.length}회 · 리콜 {data.recalls.length}회</span></div>
           <div className="stat"><span className="tiny muted">선생님 테스트</span><b>{data.tAvg === null ? '-' : `${data.tAvg}%`}</b><span className="tiny muted">{data.attempts.length}회 응시</span></div>
@@ -232,7 +233,7 @@ export default function TeacherReport() {
           </section>
         )}
 
-        <p className="tiny muted no-print">공부 시간은 학생이 공부 타이머로 기록한 시간이에요. 리포트는 인쇄 화면에서 ‘PDF로 저장’을 고르면 파일로 보낼 수 있어요.</p>
+        <p className="tiny muted no-print">공부 시간은 학생이 앱에서 단어 학습·수업 영상·과제를 하는 동안 자동으로 쌓인 시간과 공부 타이머로 기록한 시간을 더한 거예요. (타이머가 켜져 있는 동안은 두 번 세지 않아요) 리포트는 인쇄 화면에서 ‘PDF로 저장’을 고르면 파일로 보낼 수 있어요.</p>
       </main>
     </>
   )
