@@ -2,18 +2,27 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useSession } from '../lib/session'
-import type { Attempt, Progress, Test, Word } from '../lib/types'
+import type { Attempt, Progress, StudySession, Test, Word, WordScheduleRow } from '../lib/types'
+import { todaysDay, wordTestState } from '../lib/wordTest'
+import { lastDay } from './StudentHome'
 import { BackButton, Bar, Icon } from '../components/ui'
-import { errMsg } from '../lib/util'
+import { errMsg, kstDate } from '../lib/util'
 import { studentTestState } from './StudentTest'
 
-/** 단어장: 오답노트 · 선생님 테스트(단어 보너스) · Day별 단어 */
+const STAGES = ['암기', '리콜', '테스트', '보너스']
+const STAGE_PATH = [(d: number) => `/s/day/${d}/cards`, (d: number) => `/s/day/${d}/recall`, (d: number) => `/s/day/${d}/test`]
+
+/** 단어장: 오답노트 · 오늘 외울 Day(암기→리콜→테스트→보너스) · Day별 단어 */
 export default function StudentWordbook() {
   const { user } = useSession()
   const [words, setWords] = useState<Word[] | null>(null)
   const [progress, setProgress] = useState<Progress[]>([])
   const [tests, setTests] = useState<Test[]>([])
   const [attempts, setAttempts] = useState<Attempt[]>([])
+  const [ws, setWs] = useState<WordScheduleRow[]>([])
+  const [sessions, setSessions] = useState<StudySession[]>([])
+  const [since, setSince] = useState<string | null>(null)
+  const [showBonus, setShowBonus] = useState(false)
   const [err, setErr] = useState('')
 
   useEffect(() => {
@@ -29,6 +38,11 @@ export default function StudentWordbook() {
           if (!alive) return
           setTests(t)
           setAttempts(a)
+          const [w2, ss, sn] = await Promise.all([api.myWordSchedule().catch(() => []), api.mySessions().catch(() => []), api.wordTestSince().catch(() => null)])
+          if (!alive) return
+          setWs(w2)
+          setSessions(ss)
+          setSince(sn)
         }
       } catch (e) {
         setErr(errMsg(e))
@@ -53,6 +67,21 @@ export default function StudentWordbook() {
   const wrongNote = progress.filter((p) => p.in_wrong_note).length
   const totalKnown = days.reduce((s, [, d]) => s + d.known, 0)
 
+  // 오늘 외울 Day (스케줄이 없으면 마지막으로 본 Day) 와 단계
+  const scheduled = todaysDay(ws, kstDate())
+  const isToday = scheduled != null
+  const todayN = scheduled ?? lastDay() ?? days[0]?.[0] ?? null
+  const stat = days.find(([d]) => d === todayN)?.[1]
+  const today = todayN != null && stat ? { day: todayN, ...stat } : null
+  const wt = today ? wordTestState(sessions, today.day, since) : null
+  const recallDone = today ? sessions.some((x) => x.mode === 'recall' && x.day === today.day && (!since || (x.created_at ?? '') >= since)) : false
+  // 보너스: 이 Day 단어 보너스(테스트 통과 후 열림) + 선생님이 낸 다른 테스트
+  const bonusTests = tests.filter((t) => t.bonus_day == null || t.bonus_day === today?.day)
+  const bonusOpen = !!wt?.passed && bonusTests.length > 0
+  const bonusDone = bonusTests.length > 0 && bonusTests.every((t) => attempts.some((a) => a.test_id === t.id))
+  const stageDone = [!!today && today.known > 0, recallDone, !!wt?.passed, !!wt?.passed && bonusDone]
+  const cur = stageDone.findIndex((d) => !d) === -1 ? 4 : stageDone.findIndex((d) => !d)
+
   return (
     <div className="mobile">
       <div className="row">
@@ -76,23 +105,52 @@ export default function StudentWordbook() {
             </span>
           </Link>
 
-          {tests.length > 0 && (
-            <div className="card stack" style={{ gap: 10 }}>
-              <span className="small bold" style={{ color: 'var(--orange)' }}>선생님 테스트 · 단어 보너스</span>
-              {tests.map((t) => {
-                const mine = attempts.filter((a) => a.test_id === t.id)
-                const st = studentTestState(t, mine)
-                const best = mine.reduce((m, a) => Math.max(m, a.score), -1)
-                return (
-                  <Link key={t.id} to={`/s/tests/${t.id}`} className="between" style={{ color: 'var(--ink)', minHeight: 44 }}>
-                    <span>
-                      <span className="bold" style={{ display: 'block' }}>{t.bonus_day != null && <span style={{ color: 'var(--orange)' }}>{Icon.gift(14)} </span>}{t.title}</span>
-                      <span className="tiny muted">{t.end_at ? `마감 ${new Date(t.end_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : '마감 없음'}{best >= 0 ? ` · 최고 ${best}/${mine[0].total}` : ''}</span>
-                    </span>
-                    <span className={`chip ${st.open ? 'orange' : ''}`}>{st.label}</span>
-                  </Link>
-                )
-              })}
+          {today && (
+            <div className="card stack word-today" style={{ gap: 10 }}>
+              <div className="between">
+                <span className="small bold" style={{ color: 'var(--orange)' }}>{isToday ? '오늘 외울 단어' : '이어서 할 단어'}</span>
+                <span className={`chip ${cur === 4 ? 'green' : 'orange'}`}>{cur === 4 ? '오늘 단계 모두 완료' : `지금: ${STAGES[cur]}`}</span>
+              </div>
+              <div className="between">
+                <span style={{ fontSize: 24, fontWeight: 800 }}>Day {today.day}</span>
+                <span className="tiny muted">{today.known} / {today.total} 외움</span>
+              </div>
+              <div className="flow-steps stage-steps">
+                {STAGES.map((name, i) => {
+                  const done = stageDone[i]
+                  const locked = i === 3 && !bonusOpen
+                  const cls = done ? 'on' : i === cur ? 'need' : locked ? 'locked' : ''
+                  const sub = done ? '완료 ✓' : locked ? '🔒' : i === cur ? '지금' : '전'
+                  const body = <><span className="lbl">{i + 1 < 4 ? `${i + 1}. ` : ''}{name}</span>{sub}</>
+                  if (i === 3) {
+                    return (
+                      <button key={name} className={cls} disabled={locked} onClick={() => setShowBonus((v) => !v)} aria-expanded={showBonus}>
+                        {body}
+                      </button>
+                    )
+                  }
+                  return <Link key={name} to={STAGE_PATH[i](today.day)} className={cls}>{body}</Link>
+                })}
+              </div>
+              {!bonusOpen && <span className="tiny muted">테스트를 통과하면 보너스가 열려요</span>}
+              {showBonus && bonusOpen && (
+                <div className="stack" style={{ gap: 6 }}>
+                  {bonusTests.map((t) => {
+                    const mine = attempts.filter((a) => a.test_id === t.id)
+                    const st = studentTestState(t, mine)
+                    const best = mine.reduce((m, a) => Math.max(m, a.score), -1)
+                    return (
+                      <Link key={t.id} to={`/s/tests/${t.id}`} className="between bonus-row">
+                        <span style={{ minWidth: 0 }}>
+                          <span className="bold" style={{ display: 'block' }}>{Icon.gift(14)} {t.title}</span>
+                          <span className="tiny muted">{t.end_at ? `마감 ${new Date(t.end_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : '마감 없음'}{best >= 0 ? ` · 최고 ${best}/${mine[0].total}` : ''}</span>
+                        </span>
+                        <span className={`chip ${st.open ? 'orange' : ''}`}>{st.label}</span>
+                      </Link>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           )}
 
