@@ -201,6 +201,16 @@ export default function StudentHome() {
       {err && <div className="error">{err}</div>}
       {!enrolls && !err && <div className="muted center">불러오는 중…</div>}
 
+      {enrolls && canStudy && days.length > 0 && att && (
+        <div className="card attend-card">
+          <div className="grow">
+            <div className="tiny muted">{isTeacher ? '학생은 앱에 들어오면 자동으로 앱 출석돼요' : attended ? '오늘 앱 출석 완료 · 들어오면 자동으로 출석돼요' : '앱 출석'}</div>
+            <div className="big"><span className="streak-num">{streak(att, todayKst)}일</span> 연속 토익공부 중</div>
+          </div>
+          <span className="streak-fire" aria-hidden="true">🔥</span>
+        </div>
+      )}
+
       {enrolls && !isTeacher && (
         <>
           {classToday.map(({ e, open, isDay, done }) => (
@@ -265,13 +275,6 @@ export default function StudentHome() {
         <>
           {att && (
             <>
-              <div className="card attend-card">
-                <div className="grow">
-                  <div className="tiny muted">{isTeacher ? '학생은 앱에 들어오면 자동으로 앱 출석돼요' : attended ? '오늘 앱 출석 완료 · 들어오면 자동으로 출석돼요' : '앱 출석'}</div>
-                  <div className="big"><span className="streak-num">{streak(att, todayKst)}일</span> 연속 토익공부 중</div>
-                </div>
-                <span className="streak-fire" aria-hidden="true">🔥</span>
-              </div>
               {newNotices.length > 0 && (
                 <Link to="/s/chat/notices" className="card tight notice-banner">
                   <span className="notice-ico" aria-hidden="true">{Icon.megaphone(18)}</span>
