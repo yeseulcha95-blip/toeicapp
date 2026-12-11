@@ -8,7 +8,7 @@ import { studentTestState } from './StudentTest'
 import { Bar, Icon } from '../components/ui'
 import { StudyStart } from '../components/StudyStart'
 import { JoinForm } from './Join'
-import { errMsg, kstDate, streak } from '../lib/util'
+import { errMsg, hm, kstDate, streak } from '../lib/util'
 import { onStudySaved, pendingTodaySeconds } from '../lib/autoStudy'
 import type { StudySession, WordScheduleRow } from '../lib/types'
 import { WT_MAX_ATTEMPTS, WT_PASS, todaysDay, wordTestState } from '../lib/wordTest'
@@ -294,20 +294,22 @@ export default function StudentHome() {
                   <span className="tiny muted">선생님 1:1 · 반 공지</span>
                 </Link>
               </div>
-              <div className="timer-row">
-                <Link to="/s/timer">
-                  <span className="bold">공부 타이머</span>
-                  <span className="tiny muted">스톱워치 · 타이머</span>
+              <div className="class-pair">
+                <div className="card timer-half">
+                  <Link to="/s/timer" className="pair-text" style={{ color: 'var(--ink)' }}>
+                    <span className="tiny muted">오늘 {hm(todaySec + pendingTodaySeconds(user?.id))}</span>
+                    <span className="bold">공부 타이머</span>
+                  </Link>
+                  <StudyStart compact todaySec={todaySec + pendingTodaySeconds(user?.id)} preview={isTeacher} onSaved={reloadToday} />
+                </div>
+                <Link to="/s/calendar" className="card" style={{ color: 'var(--ink)' }}>
+                  <span className="pair-text">
+                    <span className="tiny muted">출석 · 할 일 · 기록</span>
+                    <span className="bold">학습 캘린더</span>
+                  </span>
+                  <span className="pair-side" style={{ color: 'var(--muted)' }}>{Icon.next()}</span>
                 </Link>
-                <StudyStart todaySec={todaySec + pendingTodaySeconds(user?.id)} preview={isTeacher} onSaved={reloadToday} />
               </div>
-              <Link to="/s/calendar" className="card tight between" style={{ color: 'var(--ink)' }}>
-                <span>
-                  <span className="bold">학습 캘린더</span>
-                  <span className="tiny muted" style={{ marginLeft: 8 }}>출석 · 할 일 · 기록</span>
-                </span>
-                {Icon.next()}
-              </Link>
             </>
           )}
           {todayTest && (

@@ -40,7 +40,7 @@ function clock(sec: number) {
   return `${h > 0 ? `${h}:` : ''}${p(Math.floor((sec % 3600) / 60))}:${p(sec % 60)}`
 }
 
-export function StudyStart({ todaySec, preview, onSaved }: { todaySec: number; preview: boolean; onSaved: () => void }) {
+export function StudyStart({ todaySec, preview, onSaved, compact = false }: { todaySec: number; preview: boolean; onSaved: () => void; compact?: boolean }) {
   const [st, setSt] = useState<TimerState | null>(load)
   const [now, setNow] = useState(Date.now())
   const [msg, setMsg] = useState('')
@@ -110,16 +110,22 @@ export function StudyStart({ todaySec, preview, onSaved }: { todaySec: number; p
   if (st?.mode === 'timer') {
     const left = Math.max(0, (st.target ?? 0) - elapsed(st, now))
     return (
-      <Link to="/s/timer" className="study-start on">
+      <Link to="/s/timer" className={`study-start on ${compact ? 'compact' : ''}`}>
         <span className="bold">타이머 사용 중</span>
         <span className="ss-clock">{clock(left)}</span>
-        <span className="tiny">눌러서 타이머 보기</span>
+        {!compact && <span className="tiny">눌러서 타이머 보기</span>}
       </Link>
     )
   }
 
   if (!st)
     return (
+      compact ? (
+        <button className="study-start compact" onClick={start} title={msg || undefined} aria-label="공부 시작">
+          <svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.8v10.4L12 7z" fill="currentColor" /></svg>
+          <span className="bold">시작</span>
+        </button>
+      ) : (
       <button className="study-start" onClick={start}>
         <span className="bold row" style={{ gap: 6 }}>
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.8v10.4L12 7z" fill="currentColor" /></svg>
@@ -127,15 +133,16 @@ export function StudyStart({ todaySec, preview, onSaved }: { todaySec: number; p
         </span>
         <span className="tiny">{msg || `오늘 ${hm(todaySec)}`}</span>
       </button>
+      )
     )
 
   return (
-    <div className={`study-start ${running ? 'on' : 'paused'}`} role="group" aria-label="공부 시간 기록">
-      <span className="tiny bold">{running ? '공부 중' : '잠시 멈춤'}</span>
+    <div className={`study-start ${running ? 'on' : 'paused'} ${compact ? 'compact' : ''}`} role="group" aria-label="공부 시간 기록">
+      {!compact && <span className="tiny bold">{running ? '공부 중' : '잠시 멈춤'}</span>}
       <span className="ss-clock" aria-live="off">{clock(elapsed(st, now))}</span>
       <span className="row" style={{ gap: 6 }}>
-        {running ? <button onClick={pause}>멈춤</button> : <button onClick={start}>다시 시작</button>}
-        <button onClick={finish} disabled={busy}>끝내기</button>
+        {running ? <button onClick={pause} aria-label="멈춤">{compact ? '❚❚' : '멈춤'}</button> : <button onClick={start} aria-label="다시 시작">{compact ? '▶' : '다시 시작'}</button>}
+        <button onClick={finish} disabled={busy} aria-label="끝내기">{compact ? '■' : '끝내기'}</button>
       </span>
     </div>
   )
