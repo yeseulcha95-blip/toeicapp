@@ -106,31 +106,37 @@ export function StudyStart({ todaySec, preview, onSaved }: { todaySec: number; p
     }
   }
 
-  // 공부 타이머 카드 하나: 왼쪽은 타이머 화면으로 가는 링크, 오른쪽 빈자리에 공부 시작 버튼
-  const timerMode = st?.mode === 'timer'
-  const sub = msg || (!st ? `오늘 ${hm(todaySec)} · 스톱워치 · 타이머` : timerMode ? '타이머 사용 중 · 눌러서 보기' : running ? '공부 중 · 기록되고 있어요' : '잠시 멈춤')
-  return (
-    <div className={`timer-card ${st && !timerMode ? (running ? 'on' : 'paused') : ''}`}>
-      <Link to="/s/timer" className="grow timer-card-link">
-        <span className="bold" style={{ display: 'block' }}>공부 타이머</span>
-        <span className="tiny muted" style={{ display: 'block' }}>{sub}</span>
+  // 공부 타이머 화면에서 '타이머'(줄어드는 시간)를 쓰는 중이면 그 화면으로 안내
+  if (st?.mode === 'timer') {
+    const left = Math.max(0, (st.target ?? 0) - elapsed(st, now))
+    return (
+      <Link to="/s/timer" className="study-start on">
+        <span className="bold">타이머 사용 중</span>
+        <span className="ss-clock">{clock(left)}</span>
+        <span className="tiny">눌러서 타이머 보기</span>
       </Link>
-      {timerMode ? (
-        <Link to="/s/timer" className="ss-clock">{clock(Math.max(0, (st!.target ?? 0) - elapsed(st, now)))}</Link>
-      ) : !st ? (
-        <button className="ss-btn primary" onClick={start}>
-          <svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.8v10.4L12 7z" fill="currentColor" /></svg>
+    )
+  }
+
+  if (!st)
+    return (
+      <button className="study-start" onClick={start}>
+        <span className="bold row" style={{ gap: 6 }}>
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.8v10.4L12 7z" fill="currentColor" /></svg>
           공부 시작
-        </button>
-      ) : (
-        <div className="ss-run" role="group" aria-label="공부 시간 기록">
-          <span className="ss-clock" aria-live="off">{clock(elapsed(st, now))}</span>
-          <span className="row" style={{ gap: 6 }}>
-            {running ? <button className="ss-btn" onClick={pause}>멈춤</button> : <button className="ss-btn primary" onClick={start}>다시 시작</button>}
-            <button className="ss-btn" onClick={finish} disabled={busy}>끝내기</button>
-          </span>
-        </div>
-      )}
+        </span>
+        <span className="tiny">{msg || `오늘 ${hm(todaySec)}`}</span>
+      </button>
+    )
+
+  return (
+    <div className={`study-start ${running ? 'on' : 'paused'}`} role="group" aria-label="공부 시간 기록">
+      <span className="tiny bold">{running ? '공부 중' : '잠시 멈춤'}</span>
+      <span className="ss-clock" aria-live="off">{clock(elapsed(st, now))}</span>
+      <span className="row" style={{ gap: 6 }}>
+        {running ? <button onClick={pause}>멈춤</button> : <button onClick={start}>다시 시작</button>}
+        <button onClick={finish} disabled={busy}>끝내기</button>
+      </span>
     </div>
   )
 }

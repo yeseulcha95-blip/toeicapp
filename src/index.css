@@ -608,39 +608,28 @@ div.answer-file { cursor: default; }
 
 /* ---------- 학생 홈: 공부 시작 ---------- */
 
-/* 학생 홈: 위쪽 채팅·공지 버튼 */
-.chat-pill { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px 0 10px; border-radius: 22px; background: var(--indigo-soft); color: var(--navy); font-size: 14px; font-weight: 700; white-space: nowrap; }
-.chat-pill .chat-emoji { font-size: 20px; line-height: 1; }
-.chat-pill .badge { position: absolute; top: -4px; right: -4px; box-shadow: 0 0 0 2px #fff; }
+.study-start { background: var(--orange); border: 1px solid var(--orange); border-radius: 16px; padding: 14px; color: #fff; display: flex; flex-direction: column; justify-content: center; gap: 4px; text-align: left; font: inherit; cursor: pointer; min-height: 76px; }
+.study-start .tiny { opacity: .9; }
+.study-start .ss-clock { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.study-start.paused { background: var(--orange-soft); border-color: var(--orange); color: var(--orange); cursor: default; }
+.study-start.on:not(a) { cursor: default; }
+.study-start button { height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.7); background: rgba(255,255,255,.18); color: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.study-start.paused button { border-color: var(--orange); background: #fff; }
+.study-start button:disabled { opacity: .6; }
 
-/* 학생 홈: 내 반 + 수업 출석 한 카드 */
-.class-card { display: flex; flex-direction: column; gap: 12px; border-left: 4px solid var(--att-class); }
-.class-card-att { padding-top: 12px; border-top: 1px solid var(--line); gap: 10px; }
-.class-card.off { border-left-color: #c9cdd8; }
-.class-card.off .class-card-att .bold { color: var(--muted); }
+/* 학생 홈: 공부 타이머 칸 안 오른쪽에 파란 공부 시작 */
+.timer-row { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 10px 10px 10px 16px; }
+.timer-row > a { color: var(--ink); display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.timer-row .study-start { flex: none; width: 46%; min-height: 64px; padding: 10px 12px; border-radius: 12px; }
+/* 학생 홈: 내 반 카드 오른쪽의 작은 수업 출석 칸 */
+.myclass { gap: 10px; flex-wrap: nowrap; }
+.chip.sm { font-size: 11px; padding: 1px 6px; }
+.class-att.mini { display: flex; align-items: center; gap: 10px; flex: none; max-width: 62%; padding: 6px 6px 6px 10px; border-radius: 10px; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--att-class); }
+.class-att.mini .bold { font-size: 14px; }
+.class-att.mini .chip.catt-solid { font-size: 12px; padding: 5px 8px; }
+.class-att.mini.off { background: #f7f8fa; border-left-color: #c9cdd8; }
 
-/* 학생 홈: 단어장 · 수업 복습 · 스터디 탭 */
-.home-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: var(--indigo-soft); border-radius: 14px; padding: 4px; margin-top: 4px; }
-.home-tabs button { position: relative; height: 46px; border: none; border-radius: 10px; background: none; font-size: 15px; font-weight: 700; color: var(--navy); opacity: .7; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; padding: 0 4px; }
-.home-tabs button.on { background: var(--indigo); color: #fff; opacity: 1; box-shadow: 0 2px 6px rgba(57,73,171,.25); }
-.home-tabs .badge { margin-left: 2px; }
-.badge.blue { background: var(--navy); }
-.home-tabs button.on .badge.blue { background: #fff; color: var(--indigo); }
-.home-head { flex-wrap: nowrap; }
-@media (max-width: 400px) {
-  .chat-pill { width: 44px; padding: 0; justify-content: center; }
-  .chat-pill .chat-label { display: none; }
-  .chat-pill .chat-emoji { font-size: 22px; }
-}
-
-/* 학생 홈: 공부 타이머 카드 안의 공부 시작 버튼 */
-.timer-card { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px 12px 16px; min-height: 72px; }
-.timer-card.on { border-color: var(--orange); background: var(--orange-soft); }
-.timer-card.paused { border-color: var(--orange); }
-.timer-card-link { color: var(--ink); min-width: 0; padding: 4px 0; }
-.timer-card .ss-clock { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; color: var(--orange); }
-.timer-card .ss-run { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
-.ss-btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--orange); background: #fff; color: var(--orange); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; flex: none; }
-.ss-btn.primary { background: var(--orange); color: #fff; height: 44px; padding: 0 16px; font-size: 15px; }
-.ss-run .ss-btn.primary { height: 36px; padding: 0 12px; font-size: 13px; }
-.ss-btn:disabled { opacity: .6; }
+.myclass > div:first-child { flex: 1; }
+.myclass-name { word-break: keep-all; line-height: 1.35; }
+.class-att.mini { max-width: 60%; }
+.class-att.mini .tiny { font-size: 11px; }
