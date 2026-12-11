@@ -75,6 +75,8 @@ export default function App() {
           <Route path="/s/lessons/:id/study" element={<RequireLogin><LessonStudy /></RequireLogin>} />
           <Route path="/t/lessons" element={<RequireLogin role="teacher"><TeacherLessons /></RequireLogin>} />
           <Route path="/t/lessons/:id" element={<RequireLogin role="teacher"><TeacherLessonEdit /></RequireLogin>} />
+          <Route path="/t/study" element={<RequireLogin role="teacher"><TeacherLessons kind="study" /></RequireLogin>} />
+          <Route path="/t/study/:id" element={<RequireLogin role="teacher"><TeacherLessonEdit /></RequireLogin>} />
           <Route path="/t/bank" element={<RequireLogin role="teacher"><TeacherBank /></RequireLogin>} />
           <Route path="/s/homework" element={<Navigate to="/s/lessons" replace />} />
           <Route path="/s/chat/:id?" element={<RequireLogin><StudentChat /></RequireLogin>} />

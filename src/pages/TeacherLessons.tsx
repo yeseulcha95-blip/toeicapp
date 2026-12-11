@@ -24,8 +24,17 @@ function defaultDue(date: string) {
   return new Date(d.getTime() + 2 * 86400000).toISOString()
 }
 
-/** 선생님: 수업 복습 보관함 (미리 만들어 두고, 원할 때 반에 적용) */
-export default function TeacherLessons() {
+type Kind = 'lesson' | 'study'
+/** 수업 복습(/t/lessons)과 스터디(/t/study)는 메뉴가 따로예요. 같은 편집 화면을 써요 */
+const KIND = {
+  lesson: { name: '수업 복습', base: '/t/lessons', all: '만든 수업 전체', listTitle: '만든 수업 복습', intro: '수업 복습은 반 없이 미리 만들어 두고, 체크해서 반에 적용하면 그 반 학생들에게 보여요.', placeholder: '예: Day 3 수업 복습 · Part 5 품사' },
+  study: { name: '스터디', base: '/t/study', all: '만든 스터디 전체', listTitle: '만든 스터디', intro: '스터디는 수업 외 추가 자료예요 (가로 풀기 해설 등). 반에 적용하면 학생 홈의 ‘스터디’ 칸에 보여요.', placeholder: '예: RC 가로 풀기 2회 해설' },
+} as const
+export const lessonBase = (k?: string | null) => KIND[k === 'study' ? 'study' : 'lesson'].base
+
+/** 선생님: 수업 복습 / 스터디 보관함 (미리 만들어 두고, 원할 때 반에 적용) */
+export default function TeacherLessons({ kind = 'lesson' }: { kind?: Kind }) {
+  const K = KIND[kind]
   const nav = useNavigate()
   const toast = useToast()
   const [lessons, setLessons] = useState<Lesson[] | null>(null)
@@ -41,12 +50,12 @@ export default function TeacherLessons() {
   const load = useCallback(async () => {
     try {
       const [l, c] = await Promise.all([api.listLessons(), api.listClasses()])
-      setLessons(l)
+      setLessons(l.filter((x) => (x.kind === 'study' ? 'study' : 'lesson') === kind))
       setClasses(c)
     } catch (e) {
       setErr(errMsg(e))
     }
-  }, [])
+  }, [kind])
   useEffect(() => {
     load()
   }, [load])
@@ -57,7 +66,7 @@ export default function TeacherLessons() {
   const shown = (lessons ?? []).filter((l) => match(l, view) && (!q.trim() || l.title.toLowerCase().includes(q.trim().toLowerCase())))
   const selected = (lessons ?? []).filter((l) => sel.has(l.id))
   const allOn = shown.length > 0 && shown.every((l) => sel.has(l.id))
-  const viewTitle = view.kind === 'all' ? '만든 수업 복습' : view.kind === 'unassigned' ? '반 미적용' : className(view.id)
+  const viewTitle = view.kind === 'all' ? K.listTitle : view.kind === 'unassigned' ? '반 미적용' : className(view.id)
   const count = (v: View) => (lessons ?? []).filter((l) => match(l, v)).length
   const same = (a: View, b: View) => a.kind === b.kind && ('id' in a ? a.id : '') === ('id' in b ? b.id : '')
 
@@ -107,16 +116,16 @@ export default function TeacherLessons() {
       <main className="wide">
         <div className="between">
           <div>
-            <div className="small muted">수업 복습은 반 없이 미리 만들어 두고, 체크해서 반에 적용하면 그 반 학생들에게 보여요.</div>
-            <h1 style={{ fontSize: 26, fontWeight: 800, marginTop: 4 }}>수업 복습</h1>
+            <div className="small muted">{K.intro}</div>
+            <h1 style={{ fontSize: 26, fontWeight: 800, marginTop: 4 }}>{K.name}</h1>
           </div>
-          <button className="btn primary" onClick={() => setCreating(true)}>{Icon.plus()} 수업 복습 만들기</button>
+          <button className="btn primary" onClick={() => setCreating(true)}>{Icon.plus()} {K.name} 만들기</button>
         </div>
         {err && <div className="error">{err}</div>}
 
         <div className="tests-layout">
           <aside className="tests-side card">
-            {sideItem({ v: { kind: 'all' }, icon: '▤', label: '만든 수업 전체' })}
+            {sideItem({ v: { kind: 'all' }, icon: '▤', label: K.all })}
             {sideItem({ v: { kind: 'unassigned' }, icon: '○', label: '반 미적용' })}
             <div className="side-head"><b className="small">내 반 ({classes.length})</b></div>
             {classes.length === 0 && <div className="tiny muted" style={{ padding: '0 10px' }}>아직 반이 없어요.</div>}
@@ -152,7 +161,7 @@ export default function TeacherLessons() {
 
             <div className="test-list card">
               {!lessons && <div className="empty">불러오는 중…</div>}
-              {lessons && shown.length === 0 && <div className="empty">{lessons.length === 0 ? '아직 만든 수업 복습이 없어요. 오른쪽 위 ‘수업 복습 만들기’로 시작해 보세요.' : '이 목록에 수업이 없어요.'}</div>}
+              {lessons && shown.length === 0 && <div className="empty">{lessons.length === 0 ? `아직 만든 ${K.name}${kind === 'study' ? '가' : '이'} 없어요. 오른쪽 위 ‘${K.name} 만들기’로 시작해 보세요.` : '이 목록에 없어요.'}</div>}
               {shown.map((l) => {
                 const here = view.kind === 'class' ? (l.assigns ?? []).find((a) => a.class_id === view.id) : undefined
                 const n = (l.assigns ?? []).length
@@ -160,9 +169,8 @@ export default function TeacherLessons() {
                   <div key={l.id} data-dnd={`lesson:${l.id}`} className={`test-row ${sel.has(l.id) ? 'on' : ''} ${rowDrag.dragId === l.id ? 'dragging' : ''}`}>
                     <span {...rowDrag.handle(l.id, l.title)}><GripIcon /></span>
                     <span className={`chip ${n ? 'green' : ''}`} style={{ minWidth: 52, justifyContent: 'center' }}>{n ? '적용 중' : '보관'}</span>
-                    {l.kind === 'study' && <span className="chip orange">스터디</span>}
-                    <div className="grow" style={{ minWidth: 0, cursor: 'pointer' }} onClick={() => nav(`/t/lessons/${l.id}`)}>
-                      <Link to={`/t/lessons/${l.id}`} className="bold test-title">{l.title}</Link>
+                    <div className="grow" style={{ minWidth: 0, cursor: 'pointer' }} onClick={() => nav(`${K.base}/${l.id}`)}>
+                      <Link to={`${K.base}/${l.id}`} className="bold test-title">{l.title}</Link>
                       <div className="row tiny muted" style={{ gap: 6, marginTop: 4 }}>
                         <span>{l.video_url ? <>영상 시청 완료 <b style={{ color: 'var(--indigo)' }}>{l.video_done ?? 0}명</b></> : '영상 없음'}</span>
                         <span>· 만든 날 {shortDate(l.created_at)}</span>
@@ -180,7 +188,7 @@ export default function TeacherLessons() {
         </div>
       </main>
 
-      {creating && <CreateLesson onClose={() => setCreating(false)} onDone={(l) => nav(`/t/lessons/${l.id}`)} />}
+      {creating && <CreateLesson kind={kind} onClose={() => setCreating(false)} onDone={(l) => nav(`${K.base}/${l.id}`)} />}
       {modal === 'apply' && (
         <ApplyModal classes={classes} count={selected.length} initialClass={view.kind === 'class' ? view.id : undefined}
           already={(cid) => selected.filter((l) => (l.assigns ?? []).some((a) => a.class_id === cid)).length}
@@ -188,7 +196,7 @@ export default function TeacherLessons() {
           onApply={(cids, date, due) => run(() => api.assignLessons([...sel], cids, date, due), `${cids.length}개 반 학생들에게 보여요`)} />
       )}
       {modal === 'delete' && (
-        <Modal title="수업 복습 삭제" onClose={() => setModal(null)}>
+        <Modal title={`${K.name} 삭제`} onClose={() => setModal(null)}>
           <p style={{ lineHeight: 1.6 }}><b>{selected.map((l) => l.title).join(', ')}</b><br />{selected.length}개 수업과 학생들의 시청·스터디 기록이 모두 지워지고 되돌릴 수 없어요. 다음 달에 다시 쓸 거라면 지우지 말고 ‘이 반에서 빼기’만 해 주세요.</p>
           <button className="btn danger-fill block" onClick={() => run(async () => { for (const l of selected) await api.deleteLesson(l.id) }, `${selected.length}개 삭제했어요`)}>삭제하기</button>
           <button className="btn block" onClick={() => setModal(null)}>취소</button>
@@ -238,9 +246,9 @@ function ApplyModal({ classes, count, initialClass, already, onClose, onApply }:
   )
 }
 
-function CreateLesson({ onClose, onDone }: { onClose: () => void; onDone: (l: Lesson) => void }) {
+function CreateLesson({ kind, onClose, onDone }: { kind: Kind; onClose: () => void; onDone: (l: Lesson) => void }) {
+  const K = KIND[kind]
   const [title, setTitle] = useState('')
-  const [kind, setKind] = useState<'lesson' | 'study'>('lesson')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   async function go() {
@@ -256,15 +264,11 @@ function CreateLesson({ onClose, onDone }: { onClose: () => void; onDone: (l: Le
     }
   }
   return (
-    <Modal title="수업 복습 만들기" onClose={onClose}>
+    <Modal title={`${K.name} 만들기`} onClose={onClose}>
       <p className="small muted" style={{ lineHeight: 1.6 }}>반은 나중에 정해요. 내용을 채운 뒤 목록에서 체크해서 ‘반에 적용’하면 학생들에게 보여요.</p>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); go() }}>
-        <div className="seg" role="tablist">
-          <button type="button" role="tab" aria-selected={kind === 'lesson'} className={kind === 'lesson' ? 'on' : ''} onClick={() => setKind('lesson')}>수업 복습</button>
-          <button type="button" role="tab" aria-selected={kind === 'study'} className={kind === 'study' ? 'on' : ''} onClick={() => setKind('study')}>스터디 세션 (가로 풀기 해설)</button>
-        </div>
         {kind === 'study' && <p className="tiny muted" style={{ lineHeight: 1.5 }}>현장에서 시간 재고 푼 문제의 해설을 글·사진·영상으로 올려요.</p>}
-        <div className="field"><label htmlFor="lt">제목</label><input id="lt" className="input" autoFocus value={title} maxLength={80} placeholder="예: Day 3 수업 복습 · Part 5 품사" onChange={(e) => setTitle(e.target.value)} /></div>
+        <div className="field"><label htmlFor="lt">제목</label><input id="lt" className="input" autoFocus value={title} maxLength={80} placeholder={K.placeholder} onChange={(e) => setTitle(e.target.value)} /></div>
         {err && <div className="error">{err}</div>}
         <button className="btn primary block" disabled={busy}>만들고 내용 채우기</button>
       </form>
@@ -323,7 +327,7 @@ export function TeacherLessonEdit() {
   }, [id])
 
   const wordMap = useMemo(() => new Map(words.map((w) => [w.id, w])), [words])
-  if (err && !lesson) return <><TeacherHeader /><main className="wide"><div className="error">{err}</div><Link to="/t/lessons">목록으로</Link></main></>
+  if (err && !lesson) return <><TeacherHeader /><main className="wide"><div className="error">{err}</div><Link to={location.hash.includes('/t/study') ? '/t/study' : '/t/lessons'}>목록으로</Link></main></>
   if (!lesson) return <><TeacherHeader /><main className="wide muted">불러오는 중…</main></>
 
   const set = <K extends keyof Lesson>(k: K, v: Lesson[K]) => {
@@ -373,7 +377,7 @@ export function TeacherLessonEdit() {
       <main className="wide">
         <div className="between" style={{ alignItems: 'flex-end', flexWrap: 'wrap', gap: 12 }}>
           <div>
-            <Link to="/t/lessons" className="small">‹ 수업 복습 목록</Link>
+            <Link to={lessonBase(lesson.kind)} className="small">‹ {lesson.kind === 'study' ? '스터디' : '수업 복습'} 목록</Link>
             <h1 style={{ fontSize: 24, fontWeight: 800, marginTop: 4 }}>{lesson.title || '(제목 없음)'}</h1>
             <div className="small muted">{assigns.length ? `${assigns.map((a) => cname(a.class_id)).join(', ')} 학생들에게 보이는 중` : '아직 어느 반에도 적용 안 됨 (학생에게 안 보여요)'}</div>
           </div>
@@ -393,10 +397,6 @@ export function TeacherLessonEdit() {
         {tab === 'content' && (
           <div className="two-col">
             <section className="card stack">
-              <div className="seg" role="tablist">
-                <button role="tab" aria-selected={lesson.kind !== 'study'} className={lesson.kind !== 'study' ? 'on' : ''} onClick={() => set('kind', 'lesson')}>수업 복습</button>
-                <button role="tab" aria-selected={lesson.kind === 'study'} className={lesson.kind === 'study' ? 'on' : ''} onClick={() => set('kind', 'study')}>스터디 세션 (가로 풀기)</button>
-              </div>
               <div className="field"><label htmlFor="et">제목</label><input id="et" className="input" maxLength={80} value={lesson.title} onChange={(e) => set('title', e.target.value)} /></div>
               <div className="field"><label htmlFor="eb">수업 자료 (글, 링크)</label>
                 <textarea id="eb" className="input" rows={8} style={{ height: 'auto', padding: 12, lineHeight: 1.6 }} value={lesson.body} placeholder={'오늘 수업 정리, 숙제, 참고 링크 등을 적어 주세요.\n링크(https://...)는 학생 화면에서 눌러서 열 수 있어요.'} onChange={(e) => set('body', e.target.value)} />
@@ -495,7 +495,7 @@ export function TeacherLessonEdit() {
       {delAsk && (
         <Modal title="수업을 삭제할까요?" onClose={() => setDelAsk(false)}>
           <p className="small">학생들의 시청 기록과 스터디 기록도 함께 지워져요.</p>
-          <button className="btn danger block" onClick={async () => { await api.deleteLesson(lesson.id); nav('/t/lessons') }}>삭제</button>
+          <button className="btn danger block" onClick={async () => { await api.deleteLesson(lesson.id); nav(lessonBase(lesson.kind)) }}>삭제</button>
         </Modal>
       )}
       {toast.node}
