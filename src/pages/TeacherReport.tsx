@@ -136,7 +136,7 @@ export default function TeacherReport() {
         </div>
 
         <div className="report-stats">
-          <div className="stat"><span className="tiny muted">앱 출석 · 수업 출석</span><b>{data.att.length}일 · <span style={{ color: 'var(--att-class)' }}>{data.catt.length}일</span></b><span className="tiny muted">기간 {data.days.length}일 중</span></div>
+          <div className="stat"><span className="tiny muted">앱 출석 · 수업 출석</span><b>{data.att.length}일 · <span style={{ color: 'var(--class-att-ink)' }}>{data.catt.length}일</span></b><span className="tiny muted">기간 {data.days.length}일 중</span></div>
           <div className="stat"><span className="tiny muted">공부 시간</span><b>{hm(data.totalSec)}</b><span className="tiny muted">공부한 날 평균 {data.studyDays.length ? hm(data.totalSec / data.studyDays.length) : '0분'}{data.autoSec > 0 && ` · 자동 ${hm(data.autoSec)} · 타이머 ${hm(data.totalSec - data.autoSec)}`}</span></div>
           <div className="stat"><span className="tiny muted">외운 단어 (지금)</span><b>{rep.progress.known}개</b><span className="tiny muted">모름 {rep.progress.unknown} · 오답노트 {rep.progress.wrongNote}</span></div>
           <div className="stat"><span className="tiny muted">Day 테스트</span><b>{data.dayAvg === null ? '-' : `${data.dayAvg}%`}</b><span className="tiny muted">{data.tests.length}회 · 리콜 {data.recalls.length}회</span></div>
