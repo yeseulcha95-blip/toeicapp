@@ -649,3 +649,8 @@ button.study-start.compact { flex-direction: column; gap: 2px; padding: 6px 12px
 .lesson-hw { border-top: 1px solid var(--line); padding-top: 10px; }
 .lesson-hw .hw-item { background: #f4f7ff; border-color: #dde6fb; border-radius: 14px; padding: 12px; }
 .lesson-hw .hw-item.is-done { background: #f6fbf8; border-color: var(--line); }
+
+/* 단어장: 오늘 외울 Day 단계 */
+.stage-steps > a, .stage-steps > button { border: none; font: inherit; cursor: pointer; text-decoration: none; }
+.stage-steps > button:disabled { cursor: default; }
+.bonus-row { color: var(--ink); min-height: 44px; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--orange-soft); }
