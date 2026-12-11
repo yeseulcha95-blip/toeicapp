@@ -32,7 +32,7 @@ function LessonStatus({ l }: { l: LessonSummary }) {
     <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
       {l.kind !== 'study' && <span className={`chip ${l.attended ? 'catt-solid' : ''}`}>{l.attended ? '수업 출석' : '결석'}</span>}
       {l.video_url && <span className={`chip ${l.video?.completed ? 'green' : ''}`}>영상 {l.video?.completed ? '완료' : `${videoPct(l.video?.watched_seconds ?? 0, l.video?.duration ?? 0)}%`}{l.attended && !l.video?.completed ? ' · 선택' : ''}</span>}
-      {l.qTotal > 0 && <span className={`chip ${l.qCleared >= l.qTotal ? 'green' : ''}`}>{l.kind === 'study' ? '스터디' : '보너스'} {l.qCleared}/{l.qTotal}{l.kind !== 'study' && l.qCleared < l.qTotal ? ' · 선택' : ''}</span>}
+      {l.qTotal > 0 && <span className={`chip ${l.qCleared >= l.qTotal ? 'green' : ''}`}>스터디 {l.qCleared}/{l.qTotal}</span>}
       {l.kind !== 'study' && <span className={`chip ${due.tone === 'red' ? 'orange' : due.tone}`}>{due.text}</span>}
     </div>
   )
@@ -59,13 +59,13 @@ export default function StudentLessons() {
     load()
   }, [load])
   const [params] = useSearchParams()
-  // 스터디는 홈의 '스터디' 칸에서 따로 열어요 (수업 복습 화면에는 안 보여요)
-  const tab: 'lesson' | 'study' = params.get('tab') === 'study' ? 'study' : 'lesson'
+  const [tab, setTab] = useState<'lesson' | 'study'>(params.get('tab') === 'study' ? 'study' : 'lesson')
   const all = list ?? []
+  const studies = all.filter((l) => l.kind === 'study')
   const shown = all.filter((l) => (tab === 'study' ? l.kind === 'study' : l.kind !== 'study'))
   const hwOf = (lid: string) => hw.filter((h) => h.lesson_id === lid)
   const done = (l: LessonSummary) => lessonDone(l) && hwOf(l.id).every(hwIsDone)
-  const todo = all.filter((l) => l.kind !== 'study' && !done(l))
+  const todo = all.filter((l) => !done(l))
   // 수업과 연결하지 않은 숙제 (또는 내 수업 목록에 없는 수업의 숙제)
   const loose = hw.filter((h) => !h.lesson_id || !all.some((l) => l.id === h.lesson_id))
   const hwLeft = hw.filter((h) => !hwIsDone(h)).length
@@ -73,12 +73,18 @@ export default function StudentLessons() {
     <div className="mobile">
       <div className="row">
         <BackButton to="/s" />
-        <h1 style={{ fontSize: 18, fontWeight: 800 }}>{tab === 'study' ? '스터디' : '수업 복습'}</h1>
+        <h1 style={{ fontSize: 18, fontWeight: 800 }}>수업 복습</h1>
       </div>
       {err && <div className="error">{err}</div>}
       {!list && !err && <div className="muted center">불러오는 중…</div>}
-      {list && tab === 'lesson' && shown.length === 0 && loose.length === 0 && <div className="notice">아직 선생님이 올린 수업 복습이 없어요.</div>}
-      {list && tab === 'lesson' && (shown.length > 0 || hw.length > 0) && (
+      {list && list.length === 0 && loose.length === 0 && <div className="notice">아직 선생님이 올린 수업 복습이 없어요.</div>}
+      {studies.length > 0 && (
+        <div className="seg" role="tablist">
+          <button role="tab" aria-selected={tab === 'lesson'} className={tab === 'lesson' ? 'on' : ''} onClick={() => setTab('lesson')}>수업 복습 {all.length - studies.length}</button>
+          <button role="tab" aria-selected={tab === 'study'} className={tab === 'study' ? 'on' : ''} onClick={() => setTab('study')}>스터디 해설 {studies.length}</button>
+        </div>
+      )}
+      {list && tab === 'lesson' && (list.length > 0 || hw.length > 0) && (
         <div className="small muted" style={{ lineHeight: 1.5 }}>
           남은 복습 {todo.length}개 · 남은 숙제 <b style={{ color: hwLeft ? 'var(--orange)' : 'var(--ok)' }}>{hwLeft}개</b><br />
           수업에 출석했으면 복습숙제가 바로 열리고, 결석했으면 수업 영상을 끝까지(90%) 봐야 열려요. 숙제를 사진으로 인증하면 답지가 열려요.
@@ -91,7 +97,7 @@ export default function StudentLessons() {
         </div>
       )}
       {list && tab === 'study' && <div className="small muted">현장에서 시간 재고 푼 가로 풀기 문제의 해설이에요.</div>}
-      {list && tab === 'study' && shown.length === 0 && <div className="notice">아직 선생님이 올린 스터디가 없어요.</div>}
+      {list && tab === 'study' && studies.length === 0 && <div className="notice">아직 선생님이 올린 스터디가 없어요.</div>}
       {shown.map((l) => {
         const lh = hwOf(l.id)
         return (
@@ -225,13 +231,13 @@ export function StudentLesson() {
       {l.qTotal > 0 && (
         <div className="card stack">
           <div className="between">
-            <b>{l.kind === 'study' ? '스터디' : <>복습 보너스 문제 <span className="chip indigo" style={{ fontSize: 11, padding: '1px 7px', verticalAlign: 'middle' }}>선택</span></>}</b>
+            <b>스터디</b>
             <span className="small muted">{l.qCleared}/{l.qTotal} 통과</span>
           </div>
           <Bar value={(l.qCleared / l.qTotal) * 100} thin />
-          <p className="small muted" style={{ lineHeight: 1.5 }}>{l.kind === 'study' ? '' : '꼭 안 풀어도 복습 완료예요. 더 연습하고 싶을 때 풀어 보세요. '}틀린 문제는 다시 나와요. 문제마다 2번 연속으로 맞히면 통과예요.</p>
-          <button className={`btn block ${l.kind === 'study' ? 'primary' : ''}`} onClick={() => nav(`/s/lessons/${l.id}/study${l.kind === 'study' ? '' : '?bonus=1'}`)}>
-            {(() => { const w = l.kind === 'study' ? '스터디' : '보너스 문제'; return l.qCleared >= l.qTotal ? `${w} 다시 보기` : l.qCleared > 0 ? `${w} 이어서 풀기` : `${w} 풀기` })()}
+          <p className="small muted" style={{ lineHeight: 1.5 }}>틀린 문제는 다시 나와요. 문제마다 2번 연속으로 맞히면 통과예요.</p>
+          <button className="btn primary block" onClick={() => nav(`/s/lessons/${l.id}/study`)}>
+            {l.qCleared >= l.qTotal ? '스터디 다시 보기' : l.qCleared > 0 ? '스터디 이어서 하기' : '스터디 시작'}
           </button>
         </div>
       )}

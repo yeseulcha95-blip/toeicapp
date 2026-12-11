@@ -448,10 +448,10 @@ export function TeacherLessonEdit() {
             </section>
             <section className="card stack">
               <div className="between">
-                <b>{lesson.kind === 'study' ? '스터디 문제' : '복습 보너스 문제 (선택)'} {qs.length}개</b>
+                <b>스터디 문제 {qs.length}개</b>
                 <button className="btn sm" onClick={() => setPicking(true)}>+ 문제 은행에서 추가</button>
               </div>
-              <p className="tiny muted" style={{ lineHeight: 1.5 }}>{lesson.kind === 'study' ? '' : '학생이 원하면 풀어 보는 선택 문제예요. 안 풀어도 복습 완료에 영향이 없어요. '}학생은 틀린 문제를 반복해서 풀고, 문제마다 2번 연속 맞히면 통과해요. 다 고른 뒤 ‘저장’을 눌러 주세요.</p>
+              <p className="tiny muted" style={{ lineHeight: 1.5 }}>학생은 틀린 문제를 반복해서 풀고, 문제마다 2번 연속 맞히면 통과해요.</p>
               {qs.length === 0 && <div className="empty">문제 은행에서 이번 수업에 맞는 문제를 골라 주세요.</div>}
               {qs.map((q, i) => (
                 <QuestionCard key={q.id} q={q} n={i + 1} words={wordMap} actions={<button className="btn sm ghost" onClick={() => { setQs(qs.filter((x) => x.id !== q.id)); setDirty(true) }}>빼기</button>} />
@@ -534,7 +534,7 @@ function StudentsTab({ lesson, students, cname, multi, qCount, video, study, ext
       </div>
       <div className="table-wrap">
         <table className="list">
-          <thead><tr><th>이름</th>{multi && <th>반</th>}{lesson.video_url && <><th>영상 시청</th><th>본 시간</th></>}{qCount > 0 && <th>{lesson.kind === 'study' ? '스터디' : '보너스 문제'}</th>}<th>마감</th><th /></tr></thead>
+          <thead><tr><th>이름</th>{multi && <th>반</th>}{lesson.video_url && <><th>영상 시청</th><th>본 시간</th></>}{qCount > 0 && <th>스터디</th>}<th>마감</th><th /></tr></thead>
           <tbody>
             {rows.map(({ e, a, v, sc, tries, x, due, late }) => (
               <tr key={e.id}>
