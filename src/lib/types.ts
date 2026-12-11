@@ -686,6 +686,9 @@ export interface Api {
   deleteChat(messageId: string): Promise<void>
   markChatRead(partnerId: string): Promise<void>
   chatUnread(): Promise<number>
+  /** 18단계: 선생님 '자주 쓰는 문구'. 저장한 적이 없으면 null (기본 문구를 보여 줘요) */
+  listPhrases(): Promise<string[] | null>
+  savePhrases(phrases: string[]): Promise<void>
 
   // 8단계: 반 공지
   listAnnouncements(): Promise<Announcement[]>

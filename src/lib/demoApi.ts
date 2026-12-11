@@ -36,6 +36,7 @@ interface DB {
   hwSubs?: Omit<HomeworkSubmission, 'photo_urls' | 'student'>[]
   hwAnswers?: HomeworkAnswer[]
   chat?: Omit<ChatMessage, 'photo_url'>[]
+  phrases?: Record<string, string[]>
   chatReads?: { teacher_id: string; student_id: string; user_id: string; last_read_at: string }[]
   announcements?: Omit<Announcement, 'photo_url' | 'class_name' | 'read' | 'read_count' | 'total' | 'readers'>[]
   annReads?: { announcement_id: string; student_id: string }[]
@@ -1614,6 +1615,16 @@ export function createDemoApi(): Api {
       const r = db.chatReads.find((x) => x.teacher_id === p.teacher_id && x.student_id === p.student_id && x.user_id === id)
       if (r) r.last_read_at = now()
       else db.chatReads.push({ ...p, user_id: id, last_read_at: now() })
+      commit()
+    },
+
+    async listPhrases() {
+      return db.phrases?.[me().id] ?? null
+    },
+
+    async savePhrases(list) {
+      db.phrases ??= {}
+      db.phrases[me().id] = list.map((x) => x.trim().slice(0, 500)).filter(Boolean).slice(0, 50)
       commit()
     },
 

@@ -40,6 +40,7 @@ export const Icon = {
   gift: (s = 18) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><rect x="4" y="9" width="16" height="11" rx="1.5" /><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6-0 6-1.5S14 5 12 9" /></svg>,
   cards: (s = 20) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><rect x="3" y="7" width="13" height="13" rx="2" /><path d="M7 4h12a2 2 0 012 2v10M7 13h5" /></svg>,
   pencil: (s = 20) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3" /></svg>,
+  phrase: (s = 22) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5" /></svg>,
   pin: (s = 14) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7" /></svg>,
 }
 
