@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import type { StudyAnswer, StudyItem } from '../lib/types'
 import { BackButton, Bar } from '../components/ui'
@@ -18,6 +18,9 @@ import { LcAudio, LcScript, type LcAudioHandle } from '../components/LcUI'
  */
 export default function LessonStudy() {
   const { id = '' } = useParams()
+  const [params] = useSearchParams()
+  // 수업 복습에서 열면 '복습 문제', 스터디 세션이면 '스터디'
+  const title = params.get('review') ? '복습 문제' : '스터디'
   const [items, setItems] = useState<StudyItem[] | null>(null)
   const [queue, setQueue] = useState<string[]>([])
   const [res, setRes] = useState<StudyAnswer | null>(null)
@@ -96,7 +99,7 @@ export default function LessonStudy() {
       <div className="mobile">
         <div className="row">
           <BackButton to={`/s/lessons/${id}`} />
-          <h1 style={{ fontSize: 18, fontWeight: 800 }}>스터디</h1>
+          <h1 style={{ fontSize: 18, fontWeight: 800 }}>{title}</h1>
         </div>
         <div className="card stack center" style={{ padding: 28 }}>
           <div style={{ fontSize: 40 }} aria-hidden="true">🎉</div>
@@ -112,7 +115,7 @@ export default function LessonStudy() {
     <div className="mobile">
       <div className="row">
         <BackButton to={`/s/lessons/${id}`} />
-        <h1 style={{ fontSize: 18, fontWeight: 800 }} className="grow">스터디</h1>
+        <h1 style={{ fontSize: 18, fontWeight: 800 }} className="grow">{title}</h1>
         <span className="small muted">{cleared}/{total} 통과</span>
       </div>
       <Bar value={(cleared / total) * 100} thin />

@@ -209,7 +209,7 @@ function demoStage5(): Pick<DB, 'lessons' | 'lessonQuestions' | 'extensions' | '
     video_url: 'https://www.youtube.com/watch?v=M7lc1UVf-VE',
     video_due: new Date(Date.now() + dueInDays * 86400000).toISOString(), status: 'published', created_at: daysAgo(daysAgoN),
   })
-  const l1 = mk('demo-lesson-2', 0, 'Day 1 수업 복습 · Part 5 어휘', '오늘 수업 정리\n- Day 1 핵심 동사: adjust, replace, arrange\n- Part 5 어휘 문제는 빈칸 앞뒤 단어와의 짝(collocation)을 먼저 보세요.\n\n영상을 끝까지 보고 스터디 문제를 모두 통과하세요.', 2)
+  const l1 = mk('demo-lesson-2', 0, 'Day 1 수업 복습 · Part 5 어휘', '오늘 수업 정리\n- Day 1 핵심 동사: adjust, replace, arrange\n- Part 5 어휘 문제는 빈칸 앞뒤 단어와의 짝(collocation)을 먼저 보세요.\n\n영상을 보고 교재 숙제를 사진으로 인증한 뒤 복습 문제를 풀어 보세요.', 2)
   const l2 = mk('demo-lesson-1', 7, '오리엔테이션 · 공부 방법', '차력토익 공부 순서: 암기카드 → 리콜학습 → Day 테스트\n매일 출석하고 공부 타이머를 켜 주세요.', -2)
   const lessonQuestions = [
     ...qs.slice(0, 6).map((q, i) => ({ lesson_id: l1.id, question_id: q, position: i + 1 })),

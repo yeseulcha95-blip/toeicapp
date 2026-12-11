@@ -32,7 +32,7 @@ function LessonStatus({ l }: { l: LessonSummary }) {
     <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
       {l.kind !== 'study' && <span className={`chip ${l.attended ? 'catt-solid' : ''}`}>{l.attended ? '수업 출석' : '결석'}</span>}
       {l.video_url && <span className={`chip ${l.video?.completed ? 'green' : ''}`}>영상 {l.video?.completed ? '완료' : `${videoPct(l.video?.watched_seconds ?? 0, l.video?.duration ?? 0)}%`}{l.attended && !l.video?.completed ? ' · 선택' : ''}</span>}
-      {l.qTotal > 0 && <span className={`chip ${l.qCleared >= l.qTotal ? 'green' : ''}`}>스터디 {l.qCleared}/{l.qTotal}</span>}
+      {l.qTotal > 0 && <span className={`chip ${l.qCleared >= l.qTotal ? 'green' : ''}`}>{l.kind === 'study' ? '스터디' : '복습 문제'} {l.qCleared}/{l.qTotal}</span>}
       {l.kind !== 'study' && <span className={`chip ${due.tone === 'red' ? 'orange' : due.tone}`}>{due.text}</span>}
     </div>
   )
@@ -59,13 +59,13 @@ export default function StudentLessons() {
     load()
   }, [load])
   const [params] = useSearchParams()
-  const [tab, setTab] = useState<'lesson' | 'study'>(params.get('tab') === 'study' ? 'study' : 'lesson')
+  // 스터디(수업 외 추가 자료)는 수업 복습에 안 넣고, 홈의 '스터디' 칸에서 따로 열어요 (?tab=study)
+  const tab: 'lesson' | 'study' = params.get('tab') === 'study' ? 'study' : 'lesson'
   const all = list ?? []
-  const studies = all.filter((l) => l.kind === 'study')
   const shown = all.filter((l) => (tab === 'study' ? l.kind === 'study' : l.kind !== 'study'))
   const hwOf = (lid: string) => hw.filter((h) => h.lesson_id === lid)
   const done = (l: LessonSummary) => lessonDone(l) && hwOf(l.id).every(hwIsDone)
-  const todo = all.filter((l) => !done(l))
+  const todo = all.filter((l) => l.kind !== 'study' && !done(l))
   // 수업과 연결하지 않은 숙제 (또는 내 수업 목록에 없는 수업의 숙제)
   const loose = hw.filter((h) => !h.lesson_id || !all.some((l) => l.id === h.lesson_id))
   const hwLeft = hw.filter((h) => !hwIsDone(h)).length
@@ -73,21 +73,15 @@ export default function StudentLessons() {
     <div className="mobile">
       <div className="row">
         <BackButton to="/s" />
-        <h1 style={{ fontSize: 18, fontWeight: 800 }}>수업 복습</h1>
+        <h1 style={{ fontSize: 18, fontWeight: 800 }}>{tab === 'study' ? '스터디' : '수업 복습'}</h1>
       </div>
       {err && <div className="error">{err}</div>}
       {!list && !err && <div className="muted center">불러오는 중…</div>}
-      {list && list.length === 0 && loose.length === 0 && <div className="notice">아직 선생님이 올린 수업 복습이 없어요.</div>}
-      {studies.length > 0 && (
-        <div className="seg" role="tablist">
-          <button role="tab" aria-selected={tab === 'lesson'} className={tab === 'lesson' ? 'on' : ''} onClick={() => setTab('lesson')}>수업 복습 {all.length - studies.length}</button>
-          <button role="tab" aria-selected={tab === 'study'} className={tab === 'study' ? 'on' : ''} onClick={() => setTab('study')}>스터디 해설 {studies.length}</button>
-        </div>
-      )}
-      {list && tab === 'lesson' && (list.length > 0 || hw.length > 0) && (
+      {list && tab === 'lesson' && shown.length === 0 && loose.length === 0 && <div className="notice">아직 선생님이 올린 수업 복습이 없어요.</div>}
+      {list && tab === 'lesson' && (shown.length > 0 || hw.length > 0) && (
         <div className="small muted" style={{ lineHeight: 1.5 }}>
           남은 복습 {todo.length}개 · 남은 숙제 <b style={{ color: hwLeft ? 'var(--orange)' : 'var(--ok)' }}>{hwLeft}개</b><br />
-          수업에 출석했으면 복습숙제가 바로 열리고, 결석했으면 수업 영상을 끝까지(90%) 봐야 열려요. 숙제를 사진으로 인증하면 답지가 열려요.
+          수업 복습은 ① 영상 보기 ② 교재 숙제 제출 ③ 복습 문제 풀기 순서예요. 수업에 출석했으면 교재 숙제가 바로 열리고, 결석했으면 영상을 끝까지(90%) 봐야 열려요. 교재 숙제를 사진으로 인증하면 답지가 열려요.
         </div>
       )}
       {list && tab === 'lesson' && loose.length > 0 && (
@@ -97,7 +91,7 @@ export default function StudentLessons() {
         </div>
       )}
       {list && tab === 'study' && <div className="small muted">현장에서 시간 재고 푼 가로 풀기 문제의 해설이에요.</div>}
-      {list && tab === 'study' && studies.length === 0 && <div className="notice">아직 선생님이 올린 스터디가 없어요.</div>}
+      {list && tab === 'study' && shown.length === 0 && <div className="notice">아직 선생님이 올린 스터디가 없어요.</div>}
       {shown.map((l) => {
         const lh = hwOf(l.id)
         return (
@@ -124,7 +118,7 @@ export default function StudentLessons() {
   )
 }
 
-/** 수업 하나: 자료 + 영상 + 스터디 시작 */
+/** 수업 하나: 1. 영상 보기 → 2. 교재 숙제 제출 → 3. 복습 문제 풀기 (스터디 세션이면 해설 + 스터디) */
 export function StudentLesson() {
   const { id = '' } = useParams()
   const nav = useNavigate()
@@ -184,18 +178,19 @@ export function StudentLesson() {
 
       {l.kind !== 'study' && (
         <div className="flow-steps" aria-label="수업 복습 순서">
-          <span className={l.attended ? 'on' : 'need'}><span className="lbl">1. 수업</span>{l.attended ? '출석 ✓' : '결석'}</span>
-          {l.video_url && <span className={v?.completed ? 'on' : l.attended ? '' : 'need'}><span className="lbl">2. 영상</span>{v?.completed ? '완료 ✓' : l.attended ? '선택' : '필수'}</span>}
-          <span className={hw.length && hw.every((h) => h.submission) ? 'on' : hw.some((h) => h.locked) ? 'locked' : ''}><span className="lbl">{l.video_url ? 3 : 2}. 복습숙제</span>{hw.length === 0 ? '없음' : hw.every((h) => h.submission) ? '인증 ✓' : hw.some((h) => h.locked) ? '잠김' : '열림'}</span>
+          <span className={!l.video_url || v?.completed ? 'on' : l.attended ? '' : 'need'}><span className="lbl">1. 영상 보기</span>{!l.video_url ? '없음' : v?.completed ? '완료 ✓' : l.attended ? '출석 · 선택' : '필수'}</span>
+          <span className={hw.length && hw.every((h) => h.submission) ? 'on' : hw.some((h) => h.locked) ? 'locked' : ''}><span className="lbl">2. 교재 숙제</span>{hw.length === 0 ? '없음' : hw.every((h) => h.submission) ? '인증 ✓' : hw.some((h) => h.locked) ? '잠김' : '열림'}</span>
+          <span className={l.qTotal === 0 || l.qCleared >= l.qTotal ? 'on' : ''}><span className="lbl">3. 복습 문제</span>{l.qTotal === 0 ? '없음' : l.qCleared >= l.qTotal ? '통과 ✓' : `${l.qCleared}/${l.qTotal}`}</span>
         </div>
       )}
       {hw.some((h) => h.locked) && (
         <div className="lock-note">
           <span className="answer-lock-ico">🔒</span>
-          <span className="grow small"><b style={{ display: 'block' }}>복습숙제가 잠겨 있어요</b>수업에 결석했다면 아래 영상을 끝까지(90%) 보면 열려요.</span>
+          <span className="grow small"><b style={{ display: 'block' }}>교재 숙제가 잠겨 있어요</b>수업에 결석했다면 아래 영상을 끝까지(90%) 보면 열려요.</span>
         </div>
       )}
 
+      {l.video_url && l.kind !== 'study' && <b>1. 영상 보기</b>}
       {l.video_url && (
         <div className="card stack" style={{ padding: 12 }}>
           <VideoPlayer url={l.video_url} startAt={v && !v.completed ? v.last_pos : 0} onProgress={onProgress} onLive={onLive} />
@@ -221,7 +216,7 @@ export function StudentLesson() {
       {hw.length > 0 && (
         <div className="stack" style={{ gap: 8 }}>
           <div className="between">
-            <b>복습숙제</b>
+            <b>{l.kind === 'study' ? '숙제' : '2. 교재 숙제 제출하기'}</b>
             <span className="tiny muted">사진으로 인증하면 답지가 열려요</span>
           </div>
           {hw.map((h) => <HomeworkRow key={h.id} h={h} onOpen={setOpen} showLesson={false} />)}
@@ -231,13 +226,13 @@ export function StudentLesson() {
       {l.qTotal > 0 && (
         <div className="card stack">
           <div className="between">
-            <b>스터디</b>
+            <b>{l.kind === 'study' ? '스터디' : '3. 복습 문제 풀기'}</b>
             <span className="small muted">{l.qCleared}/{l.qTotal} 통과</span>
           </div>
           <Bar value={(l.qCleared / l.qTotal) * 100} thin />
           <p className="small muted" style={{ lineHeight: 1.5 }}>틀린 문제는 다시 나와요. 문제마다 2번 연속으로 맞히면 통과예요.</p>
-          <button className="btn primary block" onClick={() => nav(`/s/lessons/${l.id}/study`)}>
-            {l.qCleared >= l.qTotal ? '스터디 다시 보기' : l.qCleared > 0 ? '스터디 이어서 하기' : '스터디 시작'}
+          <button className="btn primary block" onClick={() => nav(`/s/lessons/${l.id}/study${l.kind === 'study' ? '' : '?review=1'}`)}>
+            {(() => { const w = l.kind === 'study' ? '스터디' : '복습 문제'; return l.qCleared >= l.qTotal ? `${w} 다시 보기` : l.qCleared > 0 ? `${w} 이어서 풀기` : `${w} 풀기` })()}
           </button>
         </div>
       )}

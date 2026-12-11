@@ -57,7 +57,7 @@ export function HomeworkRow({ h, onOpen, showLesson = true }: { h: MyHomework; o
         {h.locked ? (
           <span className="tiny" style={{ display: 'block', color: 'var(--orange)' }}>{Icon.lock(12)} 수업 영상을 끝까지 보면 열려요{showLesson && h.lesson_title ? ` · ${h.lesson_title}` : ''}</span>
         ) : showLesson && h.lesson_title ? (
-          <span className="tiny muted" style={{ display: 'block' }}>수업 복습숙제 · {h.lesson_title}</span>
+          <span className="tiny muted" style={{ display: 'block' }}>교재 숙제 · {h.lesson_title}</span>
         ) : null}
         {h.has_answer && (
           <span className={`tiny hw-answer-tag ${h.submission ? 'open' : ''}`}>
