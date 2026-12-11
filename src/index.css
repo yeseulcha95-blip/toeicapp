@@ -450,6 +450,21 @@ a.chip { text-decoration: none; }
 .send-btn { width: 44px; height: 44px; flex: none; border: none; border-radius: 50%; background: var(--indigo); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .send-btn:disabled { background: var(--line-strong); cursor: default; }
 .emoji-panel { max-height: 220px; overflow-y: auto; padding: 4px 8px 10px; border-top: 1px solid var(--line); }
+/* 자주 쓰는 문구 (선생님 채팅·공지) */
+.phrase-panel { max-height: 240px; overflow-y: auto; padding: 4px 10px 10px; border-top: 1px solid var(--line); background: #f5f9ff; }
+.phrase-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.phrase-chip { max-width: 100%; border: 1px solid #c9dcfb; background: #fff; color: #1d4ed8; font: inherit; font-size: 14px; line-height: 1.35; padding: 7px 12px; border-radius: 16px; cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phrase-chip:hover { background: #e8f1ff; border-color: #93bbf7; }
+.phrase-chip:active { background: #dbe8ff; }
+.phrase-chip.add { border-style: dashed; display: inline-flex; align-items: center; gap: 4px; }
+.phrase-box { border: 1px solid #c9dcfb; border-radius: 12px; overflow: hidden; }
+.phrase-box .phrase-panel { border-top: none; }
+.btn.on { background: #e8f1ff; color: #1d4ed8; border-color: #93bbf7; }
+.phrase-edit { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow-y: auto; }
+.phrase-edit li { display: flex; align-items: center; gap: 6px; padding: 4px 2px 4px 8px; border-radius: 12px; background: #f5f9ff; }
+.phrase-edit li.dragging { opacity: .35; outline: 2px dashed #1d4ed8; outline-offset: -2px; }
+.phrase-edit textarea { flex: 1; min-width: 0; height: auto; min-height: 40px; padding: 9px 10px; resize: none; overflow: hidden; font-size: 15px; line-height: 1.35; }
+.phrase-edit .drag-handle { margin: 0; }
 .emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); }
 .emoji-grid button { height: 40px; border: none; background: none; font-size: 24px; border-radius: 10px; cursor: pointer; }
 .emoji-grid button:hover { background: var(--bg); }
@@ -467,7 +482,7 @@ a.chip { text-decoration: none; }
 .t-chat-room { min-height: 0; display: flex; flex-direction: column; }
 .only-narrow { display: none; }
 @media (max-width: 760px) {
-  .t-chat { grid-template-columns: 1fr; }
+  .t-chat { grid-template-columns: minmax(0, 1fr); }
   .t-chat.has-room .t-chat-list { display: none; }
   .t-chat:not(.has-room) .t-chat-room { display: none; }
   .only-narrow { display: inline-flex; }

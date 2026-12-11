@@ -1011,6 +1011,16 @@ export function createSupabaseApi(url: string, key: string): Api {
       check(await sb.from('chat_reads').upsert({ ...p, user_id: await uid(), last_read_at: new Date().toISOString() }, { onConflict: 'teacher_id,student_id,user_id' }))
     },
 
+    async listPhrases() {
+      const r = check(await sb.from('teacher_phrases').select('phrases').eq('teacher_id', await uid()).maybeSingle()) as { phrases: string[] } | null
+      return r?.phrases ?? null
+    },
+
+    async savePhrases(list) {
+      const phrases = list.map((x) => x.trim().slice(0, 500)).filter(Boolean).slice(0, 50)
+      check(await sb.from('teacher_phrases').upsert({ teacher_id: await uid(), phrases, updated_at: new Date().toISOString() }))
+    },
+
     async chatUnread() {
       const rows = check(await sb.rpc('chat_unread')) as { unread: number }[]
       return rows.reduce((s2, r) => s2 + r.unread, 0)

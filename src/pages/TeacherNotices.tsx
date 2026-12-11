@@ -3,6 +3,7 @@ import { api } from '../lib/api'
 import type { Announcement, ClassRow, Enrollment } from '../lib/types'
 import { NoticeCard } from './StudentNotices'
 import { Icon, Modal, useToast } from '../components/ui'
+import { PhrasePanel } from '../components/Phrases'
 import { PhotoViewer } from '../components/PhotoViewer'
 import { uploadPhotoFile } from '../lib/photo'
 import { errMsg, classLabel } from '../lib/util'
@@ -22,6 +23,7 @@ export function TeacherNoticePanel({ onChange }: { onChange?: () => void }) {
   const [busy, setBusy] = useState(false)
   const [filter, setFilter] = useState('')
   const [viewer, setViewer] = useState<string | null>(null)
+  const [phraseOpen, setPhraseOpen] = useState(false)
   const [readers, setReaders] = useState<Announcement | null>(null)
   const [del, setDel] = useState<Announcement | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -112,12 +114,20 @@ export function TeacherNoticePanel({ onChange }: { onChange?: () => void }) {
               </div>
             )}
             <div className="between">
-              <button type="button" className="btn sm" onClick={() => fileRef.current?.click()} disabled={uploading || !!photo}>{Icon.image(16)} {uploading ? '올리는 중…' : '사진'}</button>
+              <span className="row" style={{ gap: 6 }}>
+                <button type="button" className="btn sm" onClick={() => fileRef.current?.click()} disabled={uploading || !!photo}>{Icon.image(16)} {uploading ? '올리는 중…' : '사진'}</button>
+                <button type="button" className={`btn sm ${phraseOpen ? 'on' : ''}`} aria-expanded={phraseOpen} onClick={() => setPhraseOpen((v) => !v)}>{Icon.phrase(16)} 자주 쓰는 문구</button>
+              </span>
               <label className="row small" style={{ gap: 8, cursor: 'pointer' }}>
                 <button type="button" className={`toggle ${pinned ? 'on' : ''}`} aria-pressed={pinned} aria-label="맨 위에 고정" onClick={() => setPinned(!pinned)} />
                 맨 위에 고정
               </label>
             </div>
+            {phraseOpen && (
+              <div className="phrase-box">
+                <PhrasePanel onToast={toast.show} onPick={(p) => { setBody((b) => (b.trim() ? `${b.replace(/\s+$/, '')}\n${p}` : p)); setPhraseOpen(false) }} />
+              </div>
+            )}
             <button className="btn primary block" disabled={busy || uploading || !body.trim() || pick.size === 0} onClick={send}>
               {Icon.megaphone(18)} {busy ? '보내는 중…' : pick.size > 1 ? `${pick.size}개 반 ${reach}명에게 보내기` : `${reach}명에게 보내기`}
             </button>

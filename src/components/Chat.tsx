@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { api } from '../lib/api'
+import { PhrasePanel } from './Phrases'
 import { useSession } from '../lib/session'
 import { REACTIONS, type ChatMessage, type Reaction } from '../lib/types'
 import { uploadPhotoFile } from '../lib/photo'
@@ -51,6 +52,7 @@ export function ChatRoomView({ partnerId, partnerName, active, onRead }: { partn
   const [reply, setReply] = useState<ChatMessage | null>(null)
   const [menu, setMenu] = useState<ChatMessage | null>(null)
   const [emojiOpen, setEmojiOpen] = useState(false)
+  const [phraseOpen, setPhraseOpen] = useState(false)
   const [viewer, setViewer] = useState<string | null>(null)
   const [flash, setFlash] = useState<string | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -320,9 +322,30 @@ export function ChatRoomView({ partnerId, partnerName, active, onRead }: { partn
               }}
               onKeyDown={onKey}
             />
-            <button type="button" className={`icon-btn ${emojiOpen ? 'on' : ''}`} aria-label="이모티콘" aria-expanded={emojiOpen} onClick={() => setEmojiOpen((v) => !v)}>{Icon.smile()}</button>
+            {user?.role === 'teacher' && (
+              <button type="button" className={`icon-btn ${phraseOpen ? 'on' : ''}`} aria-label="자주 쓰는 문구" aria-expanded={phraseOpen} onClick={() => { setPhraseOpen((v) => !v); setEmojiOpen(false) }}>{Icon.phrase()}</button>
+            )}
+            <button type="button" className={`icon-btn ${emojiOpen ? 'on' : ''}`} aria-label="이모티콘" aria-expanded={emojiOpen} onClick={() => { setEmojiOpen((v) => !v); setPhraseOpen(false) }}>{Icon.smile()}</button>
             <button type="button" className="send-btn" aria-label="보내기" disabled={sending || uploading || (!text.trim() && !photo)} onClick={send}>{Icon.send()}</button>
           </div>
+          {phraseOpen && (
+            <PhrasePanel
+              onToast={toast.show}
+              onPick={(p) => {
+                const el = input.current
+                const nextText = text.trim() ? `${text.replace(/\s+$/, '')} ${p}` : p
+                setText(nextText)
+                setPhraseOpen(false)
+                window.requestAnimationFrame(() => {
+                  if (!el) return
+                  el.focus()
+                  el.setSelectionRange(nextText.length, nextText.length)
+                  el.style.height = 'auto'
+                  el.style.height = `${Math.min(120, el.scrollHeight)}px`
+                })
+              }}
+            />
+          )}
           {emojiOpen && (
             <div className="emoji-panel" role="listbox" aria-label="이모티콘">
               {EMOJI_SETS.map(([label, list]) => (
