@@ -201,6 +201,8 @@ export interface TimerLog {
   date: string
   started_at: string
   seconds: number
+  /** 'timer' = 공부 타이머로 기록, 'auto' = 앱에서 공부하는 동안 자동 기록 (migration-17 전 기록은 없음 = 타이머) */
+  source?: 'timer' | 'auto'
   created_at: string
 }
 
@@ -619,7 +621,7 @@ export interface Api {
   addPlanner(date: string, text: string): Promise<PlannerItem>
   updatePlanner(id: string, patch: Partial<Pick<PlannerItem, 'text' | 'done'>>): Promise<void>
   deletePlanner(id: string): Promise<void>
-  saveTimer(startedAt: string, seconds: number): Promise<void>
+  saveTimer(startedAt: string, seconds: number, source?: 'timer' | 'auto'): Promise<void>
   myTimerLogs(from: string, to: string): Promise<TimerLog[]>
   presencePing(active: boolean, startedAt?: string): Promise<void>
   studyingNow(): Promise<Presence[]>

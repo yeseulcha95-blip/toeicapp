@@ -182,7 +182,7 @@ export default function StudentCalendar() {
           <span className="row" style={{ gap: 4 }}><span className="legend day" /> 수업 있는 날</span>
           <span className="row" style={{ gap: 4 }}><span className="legend plan" /> 할 일 있음</span>
           <span className="row" style={{ gap: 4 }}><span className="legend plan done" /> 할 일 완료</span>
-          <span>숫자 = 타이머 공부 시간</span>
+          <span>숫자 = 공부 시간 (자동 + 타이머)</span>
         </div>
       </div>
 
@@ -197,6 +197,11 @@ export default function StudentCalendar() {
         </div>
         <div className="small muted" style={{ lineHeight: 1.6 }}>
           공부 시간 {hm(secByDay.get(sel) ?? 0)}
+          {(() => {
+            const day = timer.filter((t) => t.date === sel)
+            const auto = day.filter((t) => t.source === 'auto').reduce((s, t) => s + t.seconds, 0)
+            return auto > 0 ? ` (자동 ${hm(auto)} · 타이머 ${hm(day.reduce((s, t) => s + t.seconds, 0) - auto)})` : ''
+          })()}
           {selSessions.length > 0 && ` · 리콜 ${selSessions.filter((s) => s.mode === 'recall').length}회 · Day 테스트 ${selSessions.filter((s) => s.mode === 'test').length}회`}
           {selAttempts.length > 0 && ` · 선생님 테스트 ${selAttempts.length}회`}
         </div>

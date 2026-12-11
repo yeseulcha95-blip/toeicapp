@@ -8,6 +8,7 @@ import { studentTestState } from './StudentTest'
 import { Bar, Icon } from '../components/ui'
 import { JoinForm } from './Join'
 import { errMsg, hm, kstDate, streak } from '../lib/util'
+import { onStudySaved, pendingTodaySeconds } from '../lib/autoStudy'
 import type { StudySession, WordScheduleRow } from '../lib/types'
 import { WT_MAX_ATTEMPTS, WT_PASS, todaysDay, wordTestState } from '../lib/wordTest'
 
@@ -61,6 +62,15 @@ export default function StudentHome() {
   const [sessions, setSessions] = useState<StudySession[]>([])
   const [since, setSince] = useState<string | null>(null)
   const todayKst = kstDate()
+
+  // 단어 학습·수업 영상·과제를 하며 자동으로 쌓인 공부 시간이 저장되면 다시 불러오기
+  useEffect(() => {
+    if (user?.role !== 'student') return
+    return onStudySaved(() => {
+      const d = kstDate()
+      api.myTimerLogs(d, d).then((l) => setTodaySec(l.reduce((s, x) => s + x.seconds, 0))).catch(() => {})
+    })
+  }, [user?.role])
 
   useEffect(() => {
     let alive = true
@@ -281,7 +291,7 @@ export default function StudentHome() {
               <div className="quick">
                 <Link to="/s/timer">
                   <span className="bold">공부 타이머</span>
-                  <span className="tiny muted">오늘 {hm(todaySec)}</span>
+                  <span className="tiny muted">오늘 {hm(todaySec + pendingTodaySeconds(user?.id))}</span>
                 </Link>
                 <Link to="/s/calendar">
                   <span className="bold">학습 캘린더</span>

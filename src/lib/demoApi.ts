@@ -242,7 +242,10 @@ function demoStage4(): Pick<DB, 'attendance' | 'planner' | 'timer'> {
       if (i % skip === 0) continue
       attendance.push({ student_id: sid, date })
       const sec = (base + ((i * 7) % 30)) * 60
-      timer.push({ id: uuid(), student_id: sid, date, started_at: `${date}T20:00:00+09:00`, seconds: sec, created_at: `${date}T21:00:00+09:00` })
+      timer.push({ id: uuid(), student_id: sid, date, started_at: `${date}T20:00:00+09:00`, seconds: sec, source: 'timer', created_at: `${date}T21:00:00+09:00` })
+      // 단어 학습·수업 영상·과제를 하는 동안 자동으로 쌓인 시간
+      const auto = (10 + ((i * 11) % 25)) * 60
+      timer.push({ id: uuid(), student_id: sid, date, started_at: `${date}T18:30:00+09:00`, seconds: auto, source: 'auto', created_at: `${date}T19:00:00+09:00` })
     }
   }
   plan('s-jimin', addDays(today, -1), 'Day 1 암기카드 끝내기', true)
@@ -1029,11 +1032,11 @@ export function createDemoApi(): Api {
       commit()
     },
 
-    async saveTimer(startedAt, seconds) {
+    async saveTimer(startedAt, seconds, source = 'timer') {
       const id = me().id
       if (!isActive(id)) return
       const sec = Math.min(86400, Math.max(1, Math.round(seconds)))
-      ;(db.timer ??= []).push({ id: uuid(), student_id: id, date: kstDate(startedAt), started_at: startedAt, seconds: sec, created_at: now() })
+      ;(db.timer ??= []).push({ id: uuid(), student_id: id, date: kstDate(startedAt), started_at: startedAt, seconds: sec, source, created_at: now() })
       commit()
     },
 

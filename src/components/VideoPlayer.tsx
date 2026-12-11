@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { markVideoPlaying } from '../lib/autoStudy'
 
 /** 유튜브 주소에서 영상 ID 뽑기 (watch?v=, youtu.be/, shorts/, embed/, live/) */
 export function youtubeId(url: string): string | null {
@@ -100,7 +101,10 @@ export function VideoPlayer({ url, startAt, onProgress, onLive }: {
         try {
           dur = player.getDuration() || dur
           pos = player.getCurrentTime() || pos
-          if (player.getPlayerState() === 1) pending.current += Math.min(player.getPlaybackRate() || 1, 2)
+          if (player.getPlayerState() === 1) {
+            pending.current += Math.min(player.getPlaybackRate() || 1, 2)
+            markVideoPlaying()
+          }
         } catch {
           /* 준비 전 */
         }
@@ -108,7 +112,10 @@ export function VideoPlayer({ url, startAt, onProgress, onLive }: {
         const v = vid.current
         dur = Number.isFinite(v.duration) ? v.duration : dur
         pos = v.currentTime
-        if (!v.paused && !v.ended) pending.current += Math.min(v.playbackRate || 1, 2)
+        if (!v.paused && !v.ended) {
+          pending.current += Math.min(v.playbackRate || 1, 2)
+          markVideoPlaying()
+        }
       }
       live.current?.(pending.current, dur)
     }, 1000)
