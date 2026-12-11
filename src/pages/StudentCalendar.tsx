@@ -144,7 +144,7 @@ export default function StudentCalendar() {
       <div className="mini-stats four">
         <div className="stat"><span className="tiny muted">연속 토익공부</span><b style={{ color: 'var(--att-app)' }}>{streak(att, today)}일</b></div>
         <div className="stat"><span className="tiny muted">이번 달 앱 출석</span><b>{monthAtt}일</b></div>
-        <div className="stat"><span className="tiny muted">수업 출석</span><b style={{ color: 'var(--att-class)' }}>{monthClassAtt}{monthClassDays.length ? `/${monthClassDays.length}` : ''}일</b></div>
+        <div className="stat"><span className="tiny muted">수업 출석</span><b style={{ color: 'var(--class-att-ink)' }}>{monthClassAtt}{monthClassDays.length ? `/${monthClassDays.length}` : ''}일</b></div>
         <div className="stat"><span className="tiny muted">공부 시간</span><b>{hm(monthSec)}</b></div>
       </div>
 
