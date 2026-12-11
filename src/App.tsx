@@ -24,6 +24,7 @@ import StudyTimer from './pages/StudyTimer'
 import TeacherReport from './pages/TeacherReport'
 import TeacherLessons, { TeacherLessonEdit } from './pages/TeacherLessons'
 import StudentLessons, { StudentLesson } from './pages/StudentLessons'
+import StudentWordbook from './pages/StudentWordbook'
 import LessonStudy from './pages/LessonStudy'
 import StudentChat from './pages/StudentChat'
 import TeacherHomework, { TeacherHomeworkDetail } from './pages/TeacherHomework'
@@ -58,6 +59,7 @@ export default function App() {
           <Route path="/signup" element={<Signup />} />
           <Route path="/join/:code?" element={<Join />} />
           <Route path="/s" element={<RequireLogin><StudentHome /></RequireLogin>} />
+          <Route path="/s/words" element={<RequireLogin><StudentWordbook /></RequireLogin>} />
           <Route path="/s/day/:day" element={<RequireLogin><DayPage /></RequireLogin>} />
           <Route path="/s/day/:day/cards" element={<RequireLogin><Flashcards /></RequireLogin>} />
           <Route path="/s/day/:day/recall" element={<RequireLogin><Recall /></RequireLogin>} />
