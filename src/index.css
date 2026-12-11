@@ -608,31 +608,6 @@ div.answer-file { cursor: default; }
 
 /* ---------- 학생 홈: 공부 시작 ---------- */
 
-/* 학생 홈: 위쪽 채팅·공지 버튼 */
-.chat-pill { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px 0 10px; border-radius: 22px; background: var(--indigo-soft); color: var(--navy); font-size: 14px; font-weight: 700; white-space: nowrap; }
-.chat-pill .chat-emoji { font-size: 20px; line-height: 1; }
-.chat-pill .badge { position: absolute; top: -4px; right: -4px; box-shadow: 0 0 0 2px #fff; }
-
-/* 학생 홈: 내 반 + 수업 출석 한 카드 */
-.class-card { display: flex; flex-direction: column; gap: 12px; border-left: 4px solid var(--att-class); }
-.class-card-att { padding-top: 12px; border-top: 1px solid var(--line); gap: 10px; }
-.class-card.off { border-left-color: #c9cdd8; }
-.class-card.off .class-card-att .bold { color: var(--muted); }
-
-/* 학생 홈: 단어장 · 수업 복습 · 스터디 탭 */
-.home-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: var(--indigo-soft); border-radius: 14px; padding: 4px; margin-top: 4px; }
-.home-tabs button { position: relative; height: 46px; border: none; border-radius: 10px; background: none; font-size: 15px; font-weight: 700; color: var(--navy); opacity: .7; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; padding: 0 4px; }
-.home-tabs button.on { background: var(--indigo); color: #fff; opacity: 1; box-shadow: 0 2px 6px rgba(57,73,171,.25); }
-.home-tabs .badge { margin-left: 2px; }
-.badge.blue { background: var(--navy); }
-.home-tabs button.on .badge.blue { background: #fff; color: var(--indigo); }
-.home-head { flex-wrap: nowrap; }
-@media (max-width: 400px) {
-  .chat-pill { width: 44px; padding: 0; justify-content: center; }
-  .chat-pill .chat-label { display: none; }
-  .chat-pill .chat-emoji { font-size: 22px; }
-}
-
 /* 학생 홈: 공부 타이머 카드 안의 공부 시작 버튼 */
 .timer-card { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px 12px 16px; min-height: 72px; }
 .timer-card.on { border-color: var(--orange); background: var(--orange-soft); }
@@ -644,3 +619,22 @@ div.answer-file { cursor: default; }
 .ss-btn.primary { background: var(--orange); color: #fff; height: 44px; padding: 0 16px; font-size: 15px; }
 .ss-run .ss-btn.primary { height: 36px; padding: 0 12px; font-size: 13px; }
 .ss-btn:disabled { opacity: .6; }
+
+/* 학생 홈: 내 반 카드 오른쪽의 작은 수업 출석 칸 */
+.myclass { gap: 10px; flex-wrap: nowrap; }
+.chip.sm { font-size: 11px; padding: 1px 6px; }
+.class-att.mini { display: flex; align-items: center; gap: 10px; flex: none; max-width: 62%; padding: 6px 6px 6px 10px; border-radius: 10px; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--att-class); }
+.class-att.mini .bold { font-size: 14px; }
+.class-att.mini .chip.catt-solid { font-size: 12px; padding: 5px 8px; }
+.class-att.mini.off { background: #f7f8fa; border-left-color: #c9cdd8; }
+
+/* 2칸 메뉴 안의 공부 타이머 카드 */
+.quick .timer-card { flex-direction: column; align-items: stretch; gap: 8px; padding: 14px; min-height: 0; }
+.quick .timer-card .ss-btn.primary { height: 38px; font-size: 14px; justify-content: center; }
+.quick .timer-card .ss-run { align-items: stretch; }
+.quick .timer-card .ss-run .row .ss-btn { flex: 1; justify-content: center; padding: 0 6px; }
+.myclass > div:first-child { flex: 1; }
+.myclass-name { word-break: keep-all; line-height: 1.35; }
+.class-att.mini { max-width: 60%; }
+.class-att.mini .tiny { font-size: 11px; }
+.quick .timer-card a.timer-card-link { border: none; background: none; padding: 0; border-radius: 0; gap: 4px; }

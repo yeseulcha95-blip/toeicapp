@@ -108,12 +108,12 @@ export function StudyStart({ todaySec, preview, onSaved }: { todaySec: number; p
 
   // 공부 타이머 카드 하나: 왼쪽은 타이머 화면으로 가는 링크, 오른쪽 빈자리에 공부 시작 버튼
   const timerMode = st?.mode === 'timer'
-  const sub = msg || (!st ? `오늘 ${hm(todaySec)} · 스톱워치 · 타이머` : timerMode ? '타이머 사용 중 · 눌러서 보기' : running ? '공부 중 · 기록되고 있어요' : '잠시 멈춤')
+  const sub = msg || (!st ? `오늘 ${hm(todaySec)}` : timerMode ? '타이머 사용 중' : running ? '공부 중' : '잠시 멈춤')
   return (
     <div className={`timer-card ${st && !timerMode ? (running ? 'on' : 'paused') : ''}`}>
-      <Link to="/s/timer" className="grow timer-card-link">
+      <Link to="/s/timer" className="timer-card-link">
         <span className="bold" style={{ display: 'block' }}>공부 타이머</span>
-        <span className="tiny muted" style={{ display: 'block' }}>{sub}</span>
+        <span className="tiny muted ellipsis" style={{ display: 'block' }}>{sub}</span>
       </Link>
       {timerMode ? (
         <Link to="/s/timer" className="ss-clock">{clock(Math.max(0, (st!.target ?? 0) - elapsed(st, now)))}</Link>
