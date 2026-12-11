@@ -448,7 +448,7 @@ export function TeacherLessonEdit() {
             </section>
             <section className="card stack">
               <div className="between">
-                <b>스터디 문제 {qs.length}개</b>
+                <b>{lesson.kind === 'study' ? '스터디 문제' : '3. 복습 문제'} {qs.length}개</b>
                 <button className="btn sm" onClick={() => setPicking(true)}>+ 문제 은행에서 추가</button>
               </div>
               <p className="tiny muted" style={{ lineHeight: 1.5 }}>학생은 틀린 문제를 반복해서 풀고, 문제마다 2번 연속 맞히면 통과해요.</p>
@@ -534,7 +534,7 @@ function StudentsTab({ lesson, students, cname, multi, qCount, video, study, ext
       </div>
       <div className="table-wrap">
         <table className="list">
-          <thead><tr><th>이름</th>{multi && <th>반</th>}{lesson.video_url && <><th>영상 시청</th><th>본 시간</th></>}{qCount > 0 && <th>스터디</th>}<th>마감</th><th /></tr></thead>
+          <thead><tr><th>이름</th>{multi && <th>반</th>}{lesson.video_url && <><th>영상 시청</th><th>본 시간</th></>}{qCount > 0 && <th>{lesson.kind === 'study' ? '스터디' : '복습 문제'}</th>}<th>마감</th><th /></tr></thead>
           <tbody>
             {rows.map(({ e, a, v, sc, tries, x, due, late }) => (
               <tr key={e.id}>
@@ -604,11 +604,11 @@ function LessonHomework({ lesson, hws, cname, onLink }: { lesson: Lesson; hws: H
   return (
     <section className="card stack">
       <div className="between">
-        <b>이 수업의 숙제 {inside.length}개</b>
+        <b>2. 교재 숙제 {inside.length}개</b>
         <button className="btn sm" onClick={() => nav('/t/homework')}>+ 새 숙제 내기</button>
       </div>
       <p className="tiny muted" style={{ lineHeight: 1.5 }}>여기 넣은 숙제(교재 숙제 등)는 학생 화면의 이 수업 복습 안에 보여요. 학생은 사진을 찍어 인증하고, 인증하면 답지가 열려요. 수업에 출석한 학생은 바로 열리고, 결석한 학생은 영상을 끝까지 봐야 열려요.</p>
-      {inside.length === 0 && <div className="empty">아직 이 수업에 넣은 숙제가 없어요.</div>}
+      {inside.length === 0 && <div className="empty">아직 이 수업에 넣은 교재 숙제가 없어요.</div>}
       {inside.map((h) => (
         <div key={h.id} className="card tight between" style={{ gap: 8 }}>
           <div className="grow" style={{ minWidth: 0 }}>
