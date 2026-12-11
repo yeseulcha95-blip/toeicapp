@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import type { LessonSummary, MyHomework } from '../lib/types'
 import { ExplainBlock } from '../components/Explain'
-import { BackButton, Bar } from '../components/ui'
+import { BackButton, Bar, Icon } from '../components/ui'
 import { VideoPlayer, mmss } from '../components/VideoPlayer'
 import { dueInfo, lessonDone, videoPct } from '../lib/lesson'
 import { errMsg } from '../lib/util'
@@ -190,7 +190,12 @@ export function StudentLesson() {
         </div>
       )}
 
-      {l.video_url && l.kind !== 'study' && <b>1. 영상 보기</b>}
+      {l.video_url && l.kind !== 'study' && (
+        <div className="between">
+          <b>1. 영상 보기</b>
+          <span className="tiny muted">90% 이상 보면 완료예요</span>
+        </div>
+      )}
       {l.video_url && (
         <div className="card stack" style={{ padding: 12 }}>
           <VideoPlayer url={l.video_url} startAt={v && !v.completed ? v.last_pos : 0} onProgress={onProgress} onLive={onLive} />
@@ -223,19 +228,27 @@ export function StudentLesson() {
         </div>
       )}
 
-      {l.qTotal > 0 && (
-        <div className="card stack">
-          <div className="between">
-            <b>{l.kind === 'study' ? '스터디' : '3. 복습 문제 풀기'}</b>
-            <span className="small muted">{l.qCleared}/{l.qTotal} 통과</span>
+      {l.qTotal > 0 && (() => {
+        // 교재 숙제 칸과 같은 모양: 제목은 카드 밖, 카드는 한 줄 (눌러서 문제 풀기)
+        const w = l.kind === 'study' ? '스터디' : '복습 문제'
+        const passed = l.qCleared >= l.qTotal
+        return (
+          <div className="stack" style={{ gap: 8 }}>
+            <div className="between">
+              <b>{l.kind === 'study' ? '스터디' : '3. 복습 문제 풀기'}</b>
+              <span className="tiny muted">문제마다 2번 연속 맞히면 통과예요</span>
+            </div>
+            <button type="button" className={`card hw-item ${passed ? 'is-done' : ''}`} onClick={() => nav(`/s/lessons/${l.id}/study${l.kind === 'study' ? '' : '?review=1'}`)}>
+              <span className={`hw-check ${passed ? 'on' : ''}`} aria-hidden="true">{passed ? Icon.check(18) : Icon.pencil(18)}</span>
+              <span className="grow" style={{ textAlign: 'left' }}>
+                <span className="bold" style={{ display: 'block', fontSize: 16 }}>{w} {l.qTotal}문제</span>
+                <span className="tiny muted" style={{ display: 'block' }}>{passed ? '모두 통과했어요 · 눌러서 다시 보기' : l.qCleared > 0 ? `${l.qCleared}문제 통과 · 눌러서 이어서 풀기` : '틀린 문제는 다시 나와요 · 눌러서 풀기'}</span>
+              </span>
+              <span className={`chip ${passed ? 'green done-chip' : 'orange'}`}>{passed ? <>{Icon.check(13)} {l.qCleared}/{l.qTotal} 통과</> : l.qCleared > 0 ? `${l.qCleared}/${l.qTotal} 통과` : '풀기 전'}</span>
+            </button>
           </div>
-          <Bar value={(l.qCleared / l.qTotal) * 100} thin />
-          <p className="small muted" style={{ lineHeight: 1.5 }}>틀린 문제는 다시 나와요. 문제마다 2번 연속으로 맞히면 통과예요.</p>
-          <button className="btn primary block" onClick={() => nav(`/s/lessons/${l.id}/study${l.kind === 'study' ? '' : '?review=1'}`)}>
-            {(() => { const w = l.kind === 'study' ? '스터디' : '복습 문제'; return l.qCleared >= l.qTotal ? `${w} 다시 보기` : l.qCleared > 0 ? `${w} 이어서 풀기` : `${w} 풀기` })()}
-          </button>
-        </div>
-      )}
+        )
+      })()}
       {open && <HomeworkSheet hw={open} onClose={() => setOpen(null)} onDone={load} preview={user?.role === 'teacher'} />}
     </div>
   )
