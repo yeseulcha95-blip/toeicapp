@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { AnswerFile, HomeworkAnswer, Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassAttendance, ClassDay, ClassRow, ClassSeat, Lesson, LessonAssign, LessonExtension, LessonSummary, StudyAnswer, StudyItem, StudyProgressRow, VideoProgress, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, WordScheduleRow, TeacherNotification, ClassWordSession, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
+import type { AnswerFile, ClassSheet, ClassSheetKey, SheetKind, HomeworkAnswer, Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassAttendance, ClassDay, ClassRow, ClassSeat, Lesson, LessonAssign, LessonExtension, LessonSummary, StudyAnswer, StudyItem, StudyProgressRow, VideoProgress, Enrollment, PlannerItem, Preadd, Presence, Profile, Progress, Question, ReviewItem, StudentQuestion, WordScheduleRow, TeacherNotification, ClassWordSession, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
 import { kstDate, usernameToEmail } from './util'
 
 function friendly(message: string): string {
@@ -855,6 +855,83 @@ export function createSupabaseApi(url: string, key: string): Api {
       }
       const id = await uid()
       check(await sb.from('homework_answers').upsert({ homework_id: hid, teacher_id: id, files: clean, answer_text: text.trim().slice(0, 4000), updated_at: new Date().toISOString() }))
+    },
+
+    // ---------- 19단계: 수업 중 시험지 (단어 / 퀴즈) ----------
+    async myClassSheets(cid, date) {
+      const id = await uid()
+      const { data, error } = await sb.from('class_sheets').select('*').eq('class_id', cid).eq('date', date).eq('student_id', id)
+      if (error) {
+        if (/class_sheets/.test(error.message) && /exist|find|schema/i.test(error.message)) throw new Error('수업 시험지 기능이 아직 준비 중이에요. 선생님께 알려 주세요. (migration-19.sql)')
+        throw new Error(friendly(error.message))
+      }
+      const rows = (data ?? []) as Omit<ClassSheet, 'photo_urls' | 'graded_urls'>[]
+      const urls = await photoUrls(rows.flatMap((r) => [...r.photos, ...r.graded_photos]))
+      const sheets = rows.map((r): ClassSheet => ({ ...r, photo_urls: r.photos.map((p) => urls.get(p) ?? ''), graded_urls: r.graded_photos.map((p) => urls.get(p) ?? '') }))
+      const keys = (check(await sb.rpc('class_sheet_key_kinds', { p_class: cid, p_date: date })) ?? []) as SheetKind[]
+      return { sheets, keys }
+    },
+
+    async submitClassSheet(cid, date, kind, photos) {
+      check(await sb.rpc('submit_class_sheet', { p_class: cid, p_date: date, p_kind: kind, p_photos: photos }))
+    },
+
+    async gradeClassSheet(cid, date, kind, photos, score, passed) {
+      check(await sb.rpc('grade_class_sheet', { p_class: cid, p_date: date, p_kind: kind, p_photos: photos, p_score: score, p_passed: passed }))
+    },
+
+    async getClassSheetKey(cid, date, kind) {
+      const { data, error } = await sb.from('class_sheet_keys').select('*').eq('class_id', cid).eq('date', date).eq('kind', kind).maybeSingle()
+      if (error) {
+        if (/class_sheet_keys/.test(error.message) && /exist|find|schema/i.test(error.message)) return null // 19단계 전
+        throw new Error(friendly(error.message))
+      }
+      if (!data) return null
+      const a = data as ClassSheetKey
+      const files = (a.files ?? []) as AnswerFile[]
+      if (files.length) {
+        const { data: urls, error: e2 } = await sb.storage.from('answer-keys').createSignedUrls(files.map((f) => f.path), 3600)
+        if (e2) throw new Error(friendly(e2.message))
+        const m = new Map((urls ?? []).map((u) => [u.path, u.signedUrl]))
+        for (const f of files) f.url = m.get(f.path) ?? ''
+      }
+      return { ...a, files }
+    },
+
+    async listClassSheets(cid, date) {
+      const { data, error } = await sb.from('class_sheets').select('*').eq('class_id', cid).eq('date', date)
+      if (error) {
+        if (/class_sheets/.test(error.message) && /exist|find|schema/i.test(error.message)) throw new Error('수업 시험지를 쓰려면 Supabase에서 migration-19.sql 을 먼저 실행해 주세요.')
+        throw new Error(friendly(error.message))
+      }
+      const rows = (data ?? []) as Omit<ClassSheet, 'photo_urls' | 'graded_urls'>[]
+      const urls = await photoUrls(rows.flatMap((r) => [...r.photos, ...r.graded_photos]))
+      return rows.map((r): ClassSheet => ({ ...r, photo_urls: r.photos.map((p) => urls.get(p) ?? ''), graded_urls: r.graded_photos.map((p) => urls.get(p) ?? '') }))
+    },
+
+    async saveClassSheetKey(cid, date, kind, files, text) {
+      const clean = files.map(({ path, name, kind: k }) => ({ path, name, kind: k }))
+      if (clean.length === 0 && !text.trim()) {
+        check(await sb.from('class_sheet_keys').delete().eq('class_id', cid).eq('date', date).eq('kind', kind))
+        return
+      }
+      const id = await uid()
+      check(await sb.from('class_sheet_keys').upsert({ class_id: cid, date, kind, teacher_id: id, files: clean, answer_text: text.trim().slice(0, 4000), updated_at: new Date().toISOString() }))
+    },
+
+    subscribeClassSheets(cid, onChange) {
+      // 실시간 알림 + 혹시 놓친 경우를 위해 8초마다, 화면에 돌아올 때 한 번 더
+      const ch = sb.channel(`sheets-${crypto.randomUUID()}`)
+      ch.on('postgres_changes', { event: '*', schema: 'public', table: 'class_sheets', filter: `class_id=eq.${cid}` }, () => onChange())
+      ch.subscribe()
+      const t = window.setInterval(onChange, 8000)
+      const vis = () => document.visibilityState === 'visible' && onChange()
+      document.addEventListener('visibilitychange', vis)
+      return () => {
+        window.clearInterval(t)
+        document.removeEventListener('visibilitychange', vis)
+        sb.removeChannel(ch)
+      }
     },
 
     // ---------- 8단계: 1:1 채팅 ----------

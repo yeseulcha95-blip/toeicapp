@@ -4,6 +4,7 @@ import type { ClassAttendance, ClassRow, Enrollment } from '../lib/types'
 import { Icon } from '../components/ui'
 import { errMsg, kstDate, monthRange } from '../lib/util'
 import { shiftMonth } from './StudentCalendar'
+import ClassSheetsTeacher from './ClassSheetsTeacher'
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -140,6 +141,7 @@ export default function ClassDaysPanel({ cls, active, toast }: { cls: ClassRow; 
         {err && <div className="error">{err}</div>}
       </section>
 
+      <div className="stack">
       <section className="card stack">
         <div className="between">
           <b>{selLabel} 수업 출석</b>
@@ -163,6 +165,8 @@ export default function ClassDaysPanel({ cls, active, toast }: { cls: ClassRow; 
           )
         })}
       </section>
+      <ClassSheetsTeacher cls={cls} active={active} date={sel} label={selLabel} toast={toast} />
+      </div>
     </div>
   )
 }

@@ -1,6 +1,6 @@
 // 체험 모드: Supabase 연결 전에도 앱을 눌러 볼 수 있도록 브라우저 안(localStorage)에 가짜 데이터를 둡니다.
 // 실제 서버와 같은 규칙(초대 코드, 승인, 퇴원 시 학습 기록 삭제 등)을 흉내 냅니다.
-import type { WordScheduleRow, TeacherNotification, HomeworkAnswer, Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, Enrollment, Lesson, ClassAttendance, ClassDay, LessonAssign, LessonExtension, LessonSummary, StudyProgressRow, VideoProgress, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
+import type { ClassSheet, ClassSheetKey, WordScheduleRow, TeacherNotification, HomeworkAnswer, Announcement, Api, Attempt, ChatMessage, ChatThread, Homework, HomeworkSubmission, HomeworkSummary, MyHomework, Reaction, ClassRow, Enrollment, Lesson, ClassAttendance, ClassDay, LessonAssign, LessonExtension, LessonSummary, StudyProgressRow, VideoProgress, PlannerItem, Preadd, Profile, Progress, Question, StudentStats, StudySession, TermArchive, TermReset, Test, TestFolder, TimerLog, Word } from './types'
 import demoQuestions from '../data/demo-questions.json'
 import demoWords from '../data/demo-words.json'
 import { demoLc } from '../data/demo-lc'
@@ -45,6 +45,8 @@ interface DB {
   testFolderItems?: { folder_id: string; test_id: string }[]
   wordSchedule?: WordScheduleRow[]
   notifications?: (TeacherNotification & { teacher_id: string })[]
+  classSheets?: Omit<ClassSheet, 'photo_urls' | 'graded_urls'>[]
+  classSheetKeys?: ClassSheetKey[]
   session: string | null
 }
 
@@ -337,6 +339,28 @@ function demoStage16(db: DB) {
   }))
 }
 
+// 19단계 체험용: 가장 최근 수업 날(데모 반)에 퀴즈 답지 + 몇 학생의 단어·퀴즈 시험지
+function demoStage18(db: DB) {
+  const today = kstDate()
+  const day = (db.classDays ?? []).filter((d) => d.class_id === 'demo-class' && d.date <= today).map((d) => d.date).sort().pop() ?? today
+  db.classSheetKeys = [{
+    class_id: 'demo-class', date: day, kind: 'quiz', updated_at: daysAgo(0.2), answer_text: '7개 이상 맞으면 통과예요.',
+    files: [{ path: notePhoto(['퀴즈 답지 (Part 5)', '1 (B)   2 (C)   3 (A)', '4 (D)   5 (B)   6 (A)', '7 (C)   8 (D)   9 (B)   10 (A)', '7개 이상 → 통과'], '#f3f7ff'), name: '퀴즈 답지.jpg', kind: 'image' }],
+  }]
+  const sheet = (student_id: string, kind: 'word' | 'quiz', lines: string[], graded?: { score?: number; passed?: boolean; lines: string[] }) => ({
+    id: uuid(), class_id: 'demo-class', date: day, kind, student_id, photos: [notePhoto(lines)],
+    graded_photos: graded ? [notePhoto(graded.lines, '#fff6f6')] : [], score: graded?.score ?? null, passed: graded?.passed ?? null,
+    submitted_at: daysAgo(0.1), graded_at: graded ? daysAgo(0.05) : null,
+  })
+  db.classSheets = [
+    sheet('s-haneul', 'word', ['Day 1 단어 시험', '1. hold  들다', '2. adjust  조정하다', '3. attend  참석하다'], { score: 54, lines: ['Day 1 단어 시험  54/60', '1. hold  들다  O', '2. adjust  조정하다  O', '3. attend  참가하다  X'] }),
+    sheet('s-haneul', 'quiz', ['퀴즈 (Part 5)', '1 B  2 C  3 A  4 D  5 B'], { passed: true, lines: ['퀴즈 8/10  통과', '1 B O  2 C O  3 A O', '4 D O  5 C X'] }),
+    sheet('s-seojun', 'word', ['Day 1 단어 시험', '1. hold  잡다', '2. adjust  ?', '3. attend  참석']),
+    sheet('s-yuna', 'word', ['Day 1 단어 시험', '1. hold  들다', '2. replace  교체하다'], { score: 47, lines: ['Day 1 단어 시험  47/60', '1. hold  들다  O', '2. replace  교체하다  O'] }),
+    sheet('s-yuna', 'quiz', ['퀴즈 (Part 5)', '1 B  2 A  3 A  4 C  5 B'], { passed: false, lines: ['퀴즈 5/10  불통과', '2 A X  4 C X'] }),
+  ]
+}
+
 function load(): DB {
   try {
     const raw = localStorage.getItem(KEY)
@@ -345,6 +369,7 @@ function load(): DB {
       if (!db.homeworks) Object.assign(db, demoStage8()) // 예전에 저장한 체험 데이터에 8단계 예시 더하기
       if (!db.hwAnswers) demoStage15(db) // 15단계 답지 예시 더하기
       if (!db.wordSchedule) demoStage16(db) // 16단계 예시 더하기
+      if (!db.classSheets) demoStage18(db) // 19단계 예시 더하기
       return db
     }
   } catch { /* 새로 만듦 */ }
@@ -352,6 +377,7 @@ function load(): DB {
   demoStage15(db)
   if (!db.classDays) Object.assign(db, demoClassDays(db))
   demoStage16(db)
+  demoStage18(db)
   save(db)
   return db
 }
@@ -1531,6 +1557,99 @@ export function createDemoApi(): Api {
         changed()
       } catch {
         throw new Error('이 기기 저장 공간이 꽉 찼어요. 위쪽 ‘처음 상태로’를 누르고 다시 해 보세요.')
+      }
+    },
+
+    // ---------- 19단계: 수업 중 시험지 (단어 / 퀴즈) ----------
+    async myClassSheets(cid, date) {
+      await wait()
+      const id = me().id
+      const sheets = (db.classSheets ?? []).filter((x) => x.class_id === cid && x.date === date && x.student_id === id)
+        .map((x): ClassSheet => ({ ...x, photo_urls: x.photos, graded_urls: x.graded_photos }))
+      const keys = activeIn(id, cid) ? (db.classSheetKeys ?? []).filter((k) => k.class_id === cid && k.date === date && (k.files.length > 0 || !!k.answer_text.trim())).map((k) => k.kind).sort() : []
+      return { sheets, keys }
+    },
+
+    async submitClassSheet(cid, date, kind, photos) {
+      await wait()
+      const id = me().id
+      if (!activeIn(id, cid)) throw new Error('이 반 재원생만 시험지를 낼 수 있어요')
+      const today = kstDate()
+      if (date > today || date < addDays(today, -30)) throw new Error('이 날짜의 시험지는 낼 수 없어요')
+      if (!photos.length) throw new Error('사진을 한 장 이상 올려 주세요')
+      if (photos.length > 6) throw new Error('사진은 6장까지 올릴 수 있어요')
+      db.classSheets ??= []
+      const cur = db.classSheets.find((x) => x.class_id === cid && x.date === date && x.kind === kind && x.student_id === id)
+      if (cur) Object.assign(cur, { photos, submitted_at: now() })
+      else db.classSheets.push({ id: uuid(), class_id: cid, date, kind, student_id: id, photos, graded_photos: [], score: null, passed: null, submitted_at: now(), graded_at: null })
+      try {
+        commit()
+      } catch {
+        throw new Error('이 기기 저장 공간이 꽉 찼어요. 위쪽 ‘처음 상태로’를 누르고 다시 해 보세요.')
+      }
+    },
+
+    async gradeClassSheet(cid, date, kind, photos, score, passed) {
+      await wait()
+      const id = me().id
+      if (!activeIn(id, cid)) throw new Error('이 반 재원생만 시험지를 낼 수 있어요')
+      if (!photos.length) throw new Error('채점한 시험지 사진을 한 장 이상 올려 주세요')
+      if (photos.length > 6) throw new Error('사진은 6장까지 올릴 수 있어요')
+      if (kind === 'word' && (score == null || score < 0 || score > 60)) throw new Error('맞은 개수를 0~60 사이로 적어 주세요')
+      if (kind === 'quiz' && passed == null) throw new Error('통과 / 불통과를 골라 주세요')
+      const cur = (db.classSheets ?? []).find((x) => x.class_id === cid && x.date === date && x.kind === kind && x.student_id === id)
+      if (!cur) throw new Error('먼저 푼 시험지 사진을 올려 주세요')
+      Object.assign(cur, { graded_photos: photos, score: kind === 'word' ? score : null, passed: kind === 'quiz' ? passed : null, graded_at: now() })
+      try {
+        commit()
+      } catch {
+        throw new Error('이 기기 저장 공간이 꽉 찼어요. 위쪽 ‘처음 상태로’를 누르고 다시 해 보세요.')
+      }
+    },
+
+    async getClassSheetKey(cid, date, kind) {
+      const u = me()
+      const teacher = u.role === 'teacher' && db.classes.some((c) => c.id === cid && c.teacher_id === u.id)
+      const unlocked = activeIn(u.id, cid) && (db.classSheets ?? []).some((x) => x.class_id === cid && x.date === date && x.kind === kind && x.student_id === u.id)
+      if (!teacher && !unlocked) return null
+      const k = (db.classSheetKeys ?? []).find((x) => x.class_id === cid && x.date === date && x.kind === kind)
+      return k ? { ...k, files: k.files.map((f) => ({ ...f, url: f.path })) } : null
+    },
+
+    async listClassSheets(cid, date) {
+      myClass(cid)
+      return (db.classSheets ?? []).filter((x) => x.class_id === cid && x.date === date).map((x): ClassSheet => ({ ...x, photo_urls: x.photos, graded_urls: x.graded_photos }))
+    },
+
+    async saveClassSheetKey(cid, date, kind, files, text) {
+      myClass(cid)
+      db.classSheetKeys = (db.classSheetKeys ?? []).filter((x) => !(x.class_id === cid && x.date === date && x.kind === kind))
+      const clean = files.map(({ path, name, kind: k }) => ({ path, name, kind: k }))
+      if (clean.length || text.trim()) db.classSheetKeys.push({ class_id: cid, date, kind, files: clean, answer_text: text.trim().slice(0, 4000), updated_at: now() })
+      try {
+        changed()
+      } catch {
+        throw new Error('이 기기 저장 공간이 꽉 찼어요. 위쪽 ‘처음 상태로’를 누르고 다시 해 보세요.')
+      }
+    },
+
+    subscribeClassSheets(cid, onChange) {
+      // 체험판: 같은 기기의 다른 탭(학생 화면)에서 낸 시험지를 바로 가져와요
+      void cid
+      const onStorage = (e: StorageEvent) => {
+        if (e.key !== KEY || !e.newValue) return
+        try {
+          const fresh = JSON.parse(e.newValue) as DB
+          db.classSheets = fresh.classSheets
+          db.classSheetKeys = fresh.classSheetKeys
+          onChange()
+        } catch { /* 무시 */ }
+      }
+      window.addEventListener('storage', onStorage)
+      const t = window.setInterval(onChange, 3000)
+      return () => {
+        window.removeEventListener('storage', onStorage)
+        window.clearInterval(t)
       }
     },
 
