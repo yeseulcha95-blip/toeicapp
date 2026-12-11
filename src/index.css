@@ -317,6 +317,8 @@ a.chip { text-decoration: none; }
 /* ---------- 8단계: 숙제 인증 · 1:1 채팅 · 반 공지 ---------- */
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--orange); color: #fff; font-size: 11px; font-weight: 800; line-height: 1; flex: none; }
+/* 채팅·공지 안 읽은 수는 눈에 띄게 빨간 동그라미 */
+.badge.red { background: var(--red); }
 .avatar { width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--indigo-soft); color: var(--navy); font-weight: 800; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; }
 .avatar.lg { width: 44px; height: 44px; font-size: 17px; }
 .avatar.ghost { background: none; }
@@ -603,3 +605,13 @@ div.answer-file { cursor: default; }
 .auto-study.idle .dot { background: var(--line-strong); }
 @keyframes auto-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
 @media print { .auto-study { display: none !important; } }
+
+/* ---------- 학생 홈: 공부 시작 ---------- */
+.study-start { background: var(--orange); border: 1px solid var(--orange); border-radius: 16px; padding: 14px; color: #fff; display: flex; flex-direction: column; justify-content: center; gap: 4px; text-align: left; font: inherit; cursor: pointer; min-height: 76px; }
+.study-start .tiny { opacity: .9; }
+.study-start .ss-clock { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.study-start.paused { background: var(--orange-soft); border-color: var(--orange); color: var(--orange); cursor: default; }
+.study-start.on:not(a) { cursor: default; }
+.study-start button { height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.7); background: rgba(255,255,255,.18); color: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.study-start.paused button { border-color: var(--orange); background: #fff; }
+.study-start button:disabled { opacity: .6; }

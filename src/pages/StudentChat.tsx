@@ -59,10 +59,10 @@ export default function StudentChat() {
       </div>
       <div className="chat-tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'chat'} className={tab === 'chat' ? 'on' : ''} onClick={() => nav('/s/chat')}>
-          {Icon.chat(16)} 선생님 채팅{chatUnread > 0 && <span className="badge">{chatUnread > 99 ? '99+' : chatUnread}</span>}
+          {Icon.chat(16)} 선생님 채팅{chatUnread > 0 && <span className="badge red">{chatUnread > 99 ? '99+' : chatUnread}</span>}
         </button>
         <button role="tab" aria-selected={tab === 'notices'} className={tab === 'notices' ? 'on' : ''} onClick={() => nav('/s/chat/notices')}>
-          {Icon.megaphone(16)} 반 공지{newNotices > 0 && <span className="badge">{newNotices > 99 ? '99+' : newNotices}</span>}
+          {Icon.megaphone(16)} 반 공지{newNotices > 0 && <span className="badge red">{newNotices > 99 ? '99+' : newNotices}</span>}
         </button>
       </div>
 
@@ -106,7 +106,7 @@ export default function StudentChat() {
                     <span className="bold" style={{ display: 'block' }}>{t.partner.name} 선생님</span>
                     <span className="tiny muted ellipsis" style={{ display: 'block' }}>{previewText(t.last, user?.id)}</span>
                   </span>
-                  {t.unread > 0 && <span className="badge">{t.unread}</span>}
+                  {t.unread > 0 && <span className="badge red">{t.unread}</span>}
                 </Link>
               ))}
             </div>
