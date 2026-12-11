@@ -305,7 +305,7 @@ a.chip { text-decoration: none; }
 
 /* 단어장: 카드처럼 뒤집어서 뜻 보기 */
 .word-star { margin-left: -6px; }
-.word-flip { display: grid; min-width: 0; min-height: 48px; background: none; border: none; padding: 0; text-align: left; cursor: pointer; color: inherit; font: inherit; perspective: 600px; }
+.word-flip { display: grid; min-width: 0; min-height: 40px; background: none; border: none; padding: 0; text-align: left; cursor: pointer; color: inherit; font: inherit; perspective: 600px; }
 .word-flip .face { grid-area: 1 / 1; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform .45s cubic-bezier(.3,.7,.3,1); }
 .word-flip .front { transform: rotateX(0deg); }
 .word-flip .back { transform: rotateX(-180deg); }
@@ -313,6 +313,19 @@ a.chip { text-decoration: none; }
 .word-flip.open .back { transform: rotateX(0deg); }
 .word-flip .m { max-width: 100%; white-space: normal; }
 @media (prefers-reduced-motion: reduce) { .word-flip .face { transition: none; } }
+/* Day 단어 목록: 한 화면에 10개 정도 보이게 촘촘하게, 10개씩 구간 */
+.word-groups { display: flex; flex-direction: column; gap: 10px; }
+.word-group { display: flex; flex-direction: column; gap: 6px; }
+.word-group-head { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 4px; background: none; border: none; cursor: pointer; color: var(--navy); font: inherit; font-size: 14px; text-align: left; }
+.word-group-head .fold-btn { width: 26px; height: 26px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--indigo-soft); color: var(--indigo); }
+.word-group-head:hover .fold-btn { background: #e1e5f7; }
+.word-groups .word-item { gap: 4px; padding: 2px 4px 2px 8px; }
+.word-groups .word-item .w { font-size: 15px; }
+.word-groups .word-item .icon-btn { width: 36px; height: 36px; }
+.word-groups .word-star { margin-left: 0; }
+/* 닫혀 있을 땐 숨은 뜻이 길어도 줄 높이가 늘지 않게 */
+.word-flip:not(.open) .back .m { white-space: nowrap; }
+.word-no { width: 22px; flex: none; text-align: right; font-size: 12px; font-weight: 700; color: var(--indigo); font-variant-numeric: tabular-nums; }
 
 /* ---------- 8단계: 숙제 인증 · 1:1 채팅 · 반 공지 ---------- */
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

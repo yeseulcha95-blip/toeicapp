@@ -22,6 +22,7 @@ export const Icon = {
   search: (s = 16) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>,
   copy: (s = 16) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a1 1 0 011-1h10" /></svg>,
   plus: (s = 18) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>,
+  minus: (s = 18) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><path d="M5 12h14" /></svg>,
   book: (s = 18) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><path d="M4 5h7v14H4zM13 5h7v14h-7z" /></svg>,
   camera: (s = 20) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>,
   chat: (s = 20) => <svg width={s} height={s} viewBox="0 0 24 24" {...S} aria-hidden="true"><path d="M5 5h14v10H10l-4 4v-4H5z" /></svg>,

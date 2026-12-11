@@ -11,6 +11,7 @@ import { errMsg, shortDate } from '../lib/util'
 import { WT_MAX_ATTEMPTS, WT_PASS, wordTestState } from '../lib/wordTest'
 
 type Filter = 'all' | 'unknown' | 'starred'
+const GROUP = 10
 
 export default function DayPage() {
   const day = parseDayKey(useParams().day)
@@ -25,6 +26,8 @@ export default function DayPage() {
   // 단어만 보여주고, 누른 단어만 품사·뜻을 펼쳐요
   const [opened, setOpened] = useState<Set<number>>(new Set())
   const [showAll, setShowAll] = useState(false)
+  // 10개씩 묶은 구간 중 접어 둔 구간 (구간 번호 0 = 1~10번)
+  const [folded, setFolded] = useState<Set<number>>(new Set())
   const [since, setSince] = useState<string | null>(null)
   const [bonusId, setBonusId] = useState<string | null>(null)
 
@@ -57,6 +60,23 @@ export default function DayPage() {
     filter === 'all' ? true : filter === 'unknown' ? prog.get(w.id)?.status === 'unknown' : prog.get(w.id)?.starred,
   )
   const total = words?.length ?? 0
+  // 필터를 걸어도 Day 안 원래 번호를 그대로 보여줘요
+  const numOf = useMemo(() => new Map((words ?? []).map((w, i) => [w.id, i + 1])), [words])
+  // 10개씩 구간으로 묶기 (1~10, 11~20, …)
+  const groups: { g: number; list: Word[] }[] = []
+  for (const w of shown) {
+    const g = Math.floor(((numOf.get(w.id) ?? 1) - 1) / GROUP)
+    const last = groups[groups.length - 1]
+    if (last && last.g === g) last.list.push(w)
+    else groups.push({ g, list: [w] })
+  }
+  const toggleFold = (g: number) =>
+    setFolded((f) => {
+      const n = new Set(f)
+      if (n.has(g)) n.delete(g)
+      else n.add(g)
+      return n
+    })
   const accent = user?.accent ?? 'us'
   const remember = () => {
     if (isWrong) return
@@ -175,56 +195,81 @@ export default function DayPage() {
           </div>
           {!showAll && <div className="tiny muted" style={{ marginTop: -6 }}>단어를 누르면 품사와 뜻이 보여요.</div>}
 
-          <div className="word-list">
-            {shown.length === 0 && <div className="empty">해당하는 단어가 없어요.</div>}
-            {shown.map((w) => {
-              const p = prog.get(w.id)
-              const open = showAll || opened.has(w.id)
+          <div className="word-groups">
+            {shown.length === 0 && <div className="word-list"><div className="empty">해당하는 단어가 없어요.</div></div>}
+            {groups.map(({ g, list }) => {
+              const isFolded = folded.has(g)
+              const from = g * GROUP + 1
+              const to = Math.min((g + 1) * GROUP, total)
               return (
-                <div key={w.id} className="word-item">
-                  <button
-                    className="icon-btn word-star"
-                    aria-label={p?.starred ? `${w.word} 별표 빼기` : `${w.word} 별표 하기`}
-                    aria-pressed={!!p?.starred}
-                    style={{ color: p?.starred ? 'var(--orange)' : 'var(--line-strong)' }}
-                    onClick={() => toggleStar(w)}
-                  >
-                    {Icon.star(20, !!p?.starred)}
-                  </button>
+                <section key={g} className="word-group">
                   <button
                     type="button"
-                    className={`grow word-flip ${open ? 'open' : ''}`}
-                    aria-expanded={open}
-                    aria-label={open ? `${w.word} 뜻 가리기` : `${w.word} 뜻 보기`}
-                    onClick={() => !showAll && toggleOpen(w.id)}
+                    className="word-group-head"
+                    aria-expanded={!isFolded}
+                    aria-label={`${from}~${to}번 단어 ${isFolded ? '펼치기' : '접기'}`}
+                    onClick={() => toggleFold(g)}
                   >
-                    <span className="face front" aria-hidden={open}>
-                      <span className="w">{w.word}</span>
-                    </span>
-                    <span className="face back" aria-hidden={!open}>
-                      <span className="tiny muted">{w.word}</span>
-                      <span className="m">
-                        <PosMeaning pos={w.pos} meaning={w.meaning} pos2={w.pos2} meaning2={w.meaning2} />
-                      </span>
-                    </span>
+                    <span className="fold-btn" aria-hidden="true">{isFolded ? Icon.plus(14) : Icon.minus(14)}</span>
+                    <b>{from}~{to}</b>
+                    <span className="tiny muted">{list.length}단어</span>
                   </button>
-                  {isWrong && (
-                    <button className="btn sm" onClick={() => removeFromNote(w)}>
-                      다 외웠어요
-                    </button>
+                  {!isFolded && (
+                    <div className="word-list">
+                      {list.map((w) => {
+                        const p = prog.get(w.id)
+                        const open = showAll || opened.has(w.id)
+                        return (
+                          <div key={w.id} className="word-item">
+                            <span className="word-no" aria-hidden="true">{numOf.get(w.id)}</span>
+                            <button
+                              className="icon-btn word-star"
+                              aria-label={p?.starred ? `${w.word} 별표 빼기` : `${w.word} 별표 하기`}
+                              aria-pressed={!!p?.starred}
+                              style={{ color: p?.starred ? 'var(--orange)' : 'var(--line-strong)' }}
+                              onClick={() => toggleStar(w)}
+                            >
+                              {Icon.star(18, !!p?.starred)}
+                            </button>
+                            <button
+                              type="button"
+                              className={`grow word-flip ${open ? 'open' : ''}`}
+                              aria-expanded={open}
+                              aria-label={open ? `${w.word} 뜻 가리기` : `${w.word} 뜻 보기`}
+                              onClick={() => !showAll && toggleOpen(w.id)}
+                            >
+                              <span className="face front" aria-hidden={open}>
+                                <span className="w">{w.word}</span>
+                              </span>
+                              <span className="face back" aria-hidden={!open}>
+                                <span className="tiny muted">{w.word}</span>
+                                <span className="m">
+                                  <PosMeaning pos={w.pos} meaning={w.meaning} pos2={w.pos2} meaning2={w.meaning2} />
+                                </span>
+                              </span>
+                            </button>
+                            {isWrong && (
+                              <button className="btn sm" onClick={() => removeFromNote(w)}>
+                                다 외웠어요
+                              </button>
+                            )}
+                            <button
+                              className="icon-btn"
+                              aria-label={`${w.word} 발음 듣기`}
+                              style={{ color: 'var(--indigo)' }}
+                              onClick={() => {
+                                stopSpeaking()
+                                speak(speakableWord(w.word), accent)
+                              }}
+                            >
+                              {Icon.speaker(18)}
+                            </button>
+                          </div>
+                        )
+                        })}
+                    </div>
                   )}
-                  <button
-                    className="icon-btn"
-                    aria-label={`${w.word} 발음 듣기`}
-                    style={{ color: 'var(--indigo)' }}
-                    onClick={() => {
-                      stopSpeaking()
-                      speak(speakableWord(w.word), accent)
-                    }}
-                  >
-                    {Icon.speaker(20)}
-                  </button>
-                </div>
+                </section>
               )
             })}
           </div>
