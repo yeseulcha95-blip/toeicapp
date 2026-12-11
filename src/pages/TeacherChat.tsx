@@ -52,7 +52,7 @@ export default function TeacherChat() {
           <div className="stack" style={{ gap: 8, padding: '14px 14px 10px' }}>
             <div className="between">
               <h1 style={{ fontSize: 20, fontWeight: 800 }}>채팅 · 공지</h1>
-              {totalUnread > 0 && <span className="badge" aria-label={`안 읽은 메시지 ${totalUnread}개`}>{totalUnread > 99 ? '99+' : totalUnread}</span>}
+              {totalUnread > 0 && <span className="badge red" aria-label={`안 읽은 메시지 ${totalUnread}개`}>{totalUnread > 99 ? '99+' : totalUnread}</span>}
             </div>
             <div className="search" style={{ minWidth: 0 }}>
               {Icon.search()}
@@ -89,7 +89,7 @@ export default function TeacherChat() {
                   </span>
                   <span className="between" style={{ gap: 6, flexWrap: 'nowrap' }}>
                     <span className={`tiny ellipsis ${t.unread ? '' : 'muted'}`} style={{ fontWeight: t.unread ? 700 : 400 }}>{t.last ? previewText(t.last, user?.id) : t.class_names.join(' · ')}</span>
-                    {t.unread > 0 && <span className="badge">{t.unread}</span>}
+                    {t.unread > 0 && <span className="badge red">{t.unread}</span>}
                   </span>
                 </span>
               </Link>
